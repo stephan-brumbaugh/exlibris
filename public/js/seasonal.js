@@ -67,8 +67,8 @@ export function currentOccasion(cfg) {
 
 /* ───────────── Garlands (one tile, repeated along every shelf) ───────────── */
 
-const TILE_W = 240, TILE_H = 80;
-const SAGS = [[0, 5, 60, 34, 120, 5], [120, 5, 180, 34, 240, 5]];
+const TILE_W = 240, TILE_H = 44;
+const SAGS = [[0, 1, 60, 15, 120, 1], [120, 1, 180, 15, 240, 1]];
 function along(n) { // points spread evenly along the two sags
   const pts = [];
   for (const [x0, y0, x1, y1, x2, y2] of SAGS) for (let i = 0; i < n; i++) {
@@ -77,7 +77,7 @@ function along(n) { // points spread evenly along the two sags
   }
   return pts;
 }
-const wire = (color = '#2b2b22', w = 1.6) => `<path d="M0 5 Q60 34 120 5 Q180 34 240 5" fill="none" stroke="${color}" stroke-width="${w}"/>`;
+const wire = (color = '#2b2b22', w = 1.6) => `<path d="M0 1 Q60 15 120 1 Q180 15 240 1" fill="none" stroke="${color}" stroke-width="${w}"/>`;
 const twinkle = (i, dur = 2.6) => `<animate attributeName="opacity" values="1;.35;1" dur="${dur}s" begin="-${(i * 0.53) % dur}s" repeatCount="indefinite"/>`;
 function bulb(x, y, color, i, size = 1) {
   return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${size})"><circle cy="9" r="10" fill="${color}" opacity=".35" filter="url(#gl)">${twinkle(i)}</circle>` +
@@ -88,7 +88,7 @@ const MULTI = ['#ff4a3d', '#ffd23f', '#3ddc84', '#3da5ff', '#ff7ad9', '#ff9f1c']
 const WARM = ['#ffd98a', '#ffe7b0', '#ffcf70'];
 
 function tile(inner, h = TILE_H) {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${TILE_W}" height="${h}" viewBox="0 0 ${TILE_W} ${h}">${GLOW_DEF}${inner}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${TILE_W}" height="${h}" viewBox="0 0 ${TILE_W} ${h}" preserveAspectRatio="xMidYMin meet">${GLOW_DEF}${inner}</svg>`;
 }
 const flag = (x, y, color, i, letter) => `<g transform="translate(${x.toFixed(1)} ${(y - 1).toFixed(1)}) rotate(${(i % 3) * 3 - 3})"><path d="M-9 0 H9 L0 20 Z" fill="${color}"/><path d="M-9 0 H9" stroke="rgba(0,0,0,.25)"/>${letter ? `<text y="11" text-anchor="middle" font-family="Fredoka, Arial Rounded MT Bold, sans-serif" font-weight="700" font-size="9" fill="#fff">${letter}</text>` : ''}</g>`;
 const heart = (c) => `<path d="M0 4 C-6 -3 -13 4 0 13 C13 4 6 -3 0 4Z" fill="${c}"/>`;
@@ -103,7 +103,7 @@ export const GARLANDS = {
   warm: () => tile(wire('#3b3326') + along(5).map(([x, y], i) => bulb(x, y, WARM[i % 3], i, 0.8)).join('')),
   multi: () => tile(wire() + along(5).map(([x, y], i) => bulb(x, y, MULTI[i % MULTI.length], i, 0.8)).join('')),
   xmas: () => tile(wire('#1f3a1f', 2) + along(6).map(([x, y], i) => i % 3 === 1
-    ? `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><path d="M0 0 V${14 + (i % 4) * 5}" stroke="#c9a45c" stroke-width=".8"/><g transform="translate(0 ${20 + (i % 4) * 5})"><rect x="-2" y="-8" width="4" height="3" fill="#c9a45c"/><circle r="7" fill="${['#c62828', '#c9a45c', '#1e6b3a', '#2f5fb3'][i % 4]}"/><circle cx="-2.5" cy="-2.5" r="2" fill="#fff" opacity=".5"/></g></g>`
+    ? `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><path d="M0 0 V${6 + (i % 3) * 3}" stroke="#c9a45c" stroke-width=".8"/><g transform="translate(0 ${12 + (i % 3) * 3})"><rect x="-2" y="-8" width="4" height="3" fill="#c9a45c"/><circle r="7" fill="${['#c62828', '#c9a45c', '#1e6b3a', '#2f5fb3'][i % 4]}"/><circle cx="-2.5" cy="-2.5" r="2" fill="#fff" opacity=".5"/></g></g>`
     : bulb(x, y, MULTI[i % MULTI.length], i, 0.85)).join('')),
   spooky: () => tile(wire('#221a26') + along(6).map(([x, y], i) => i % 3 === 2
     ? `<g transform="translate(${x.toFixed(1)} ${(y + 8).toFixed(1)}) scale(1.2)">${bat}<animateTransform attributeName="transform" type="translate" additive="sum" values="0 0;0 3;0 0" dur="3s" begin="-${i * 0.4}s" repeatCount="indefinite"/></g>`
@@ -111,13 +111,13 @@ export const GARLANDS = {
   stars: () => tile(wire('#8a7440', 1.2) + along(6).map(([x, y], i) => i % 2
     ? `<g transform="translate(${x.toFixed(1)} ${(y + 9).toFixed(1)})"><path d="M0 -9 V-2" stroke="#c9a45c" stroke-width=".8"/>${star(7, i % 4 === 1 ? '#f6d365' : '#e8e8f0')}<animateTransform attributeName="transform" type="rotate" additive="sum" values="-8;8;-8" dur="4s" begin="-${i}s" repeatCount="indefinite"/></g>`
     : bulb(x, y, WARM[i % 3], i, 0.75)).join('')),
-  pine: () => tile(`<path d="M0 5 Q60 34 120 5 Q180 34 240 5" fill="none" stroke="#1f4a2c" stroke-width="9" stroke-linecap="round" stroke-dasharray="2 2"/><path d="M0 5 Q60 34 120 5 Q180 34 240 5" fill="none" stroke="#2e6b3f" stroke-width="6" stroke-dasharray="1 3"/>` +
+  pine: () => tile(`<path d="M0 1 Q60 15 120 1 Q180 15 240 1" fill="none" stroke="#1f4a2c" stroke-width="9" stroke-linecap="round" stroke-dasharray="2 2"/><path d="M0 1 Q60 15 120 1 Q180 15 240 1" fill="none" stroke="#2e6b3f" stroke-width="6" stroke-dasharray="1 3"/>` +
     along(4).map(([x, y], i) => i % 2 ? `<g transform="translate(${x.toFixed(1)} ${(y + 4).toFixed(1)})"><ellipse cy="5" rx="4" ry="6" fill="#7a4e2a"/><path d="M-4 3 H4 M-4 6 H4 M-3 9 H3" stroke="#4e3019" stroke-width="1"/></g>` : bulb(x, y + 2, WARM[i % 3], i, 0.8)).join('')),
   leaves: () => tile(wire('#7a5a34', 1.4) + along(6).map(([x, y], i) => `<g transform="translate(${x.toFixed(1)} ${(y + 1).toFixed(1)}) rotate(${(i * 37) % 50 - 25})">${i % 4 === 3 ? '<ellipse cy="6" rx="4" ry="5" fill="#9b6a2f"/><path d="M-5 2 Q0 -2 5 2 Z" fill="#5e3e1d"/>' : leaf(['#d9622b', '#b8321f', '#e0a526', '#c4471d'][i % 4])}</g>`).join('')),
   hearts: () => tile(wire('#b0405a', 1.2) + along(5).map(([x, y], i) => `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(i % 3) * 6 - 6})"><path d="M0 0 V3" stroke="#b0405a"/><g transform="translate(0 2) scale(1.1)">${heart(['#e0315a', '#ff8fb1', '#c2185b', '#ffffff'][i % 4])}</g></g>`).join('')),
   shamrocks: () => tile(wire('#3c6b2f', 1.2) + along(5).map(([x, y], i) => `<g transform="translate(${x.toFixed(1)} ${(y + 7).toFixed(1)}) rotate(${(i % 3) * 10 - 10})">${i % 3 === 2 ? '<circle r="5" fill="#e8b923"/><circle r="3.5" fill="none" stroke="#b08910"/>' : shamrock(['#2e9e4f', '#57c26e'][i % 2])}</g>`).join('')),
   eggs: () => tile(wire('#b89a6a', 1.2) + along(5).map(([x, y], i) => `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(i % 3) * 8 - 8})">${egg(['#ffd6e8', '#c9f0ff', '#fff3b0', '#d8f5c4', '#e3d4ff'][i % 5], ['#ff86b4', '#4fb3e8', '#e6b800', '#6cc24a', '#9a7be0'][i % 5])}</g>`).join('')),
-  flowers: () => tile(`<path d="M0 5 Q60 34 120 5 Q180 34 240 5" fill="none" stroke="#5b8a3a" stroke-width="2"/>` + along(6).map(([x, y], i) => `<g transform="translate(${x.toFixed(1)} ${(y + 2).toFixed(1)})">${i % 3 === 1 ? '<ellipse rx="3" ry="6" fill="#6aa84f" transform="rotate(40)"/>' : flower(['#ff9ec7', '#ffffff', '#b8a4ff', '#ffd35c'][i % 4], i)}</g>`).join('')),
+  flowers: () => tile(`<path d="M0 1 Q60 15 120 1 Q180 15 240 1" fill="none" stroke="#5b8a3a" stroke-width="2"/>` + along(6).map(([x, y], i) => `<g transform="translate(${x.toFixed(1)} ${(y + 2).toFixed(1)})">${i % 3 === 1 ? '<ellipse rx="3" ry="6" fill="#6aa84f" transform="rotate(40)"/>' : flower(['#ff9ec7', '#ffffff', '#b8a4ff', '#ffd35c'][i % 4], i)}</g>`).join('')),
   bunting: () => tile(wire('#5a5a5a', 1) + along(6).map(([x, y], i) => i % 3 === 1 ? `<g transform="translate(${x.toFixed(1)} ${(y + 6).toFixed(1)})">${star(6, '#2c4aa8')}</g>` : flag(x, y, ['#c8102e', '#f4f4f4', '#1d3f8f'][i % 3], i)).join('')),
   pennants: () => tile(wire('#6b5a44', 1) + along(6).map(([x, y], i) => flag(x, y, ['#ff6b6b', '#ffd93d', '#4ecdc4', '#ff9f43', '#6c8cff', '#7bd389'][i % 6], i)).join('')),
   school: () => tile(wire('#6b5a44', 1) + along(6).map(([x, y], i) => i % 3 === 2
