@@ -1,4 +1,5 @@
 import { getDb } from './db.js';
+import { spineDesign, invalidateSpineCache } from './spines.js';
 import { sortTitle, authorSort, clothColor, readableTextOn, hashString, matchKey, normTitle, normAuthor } from './util.js';
 
 export const BOOK_FIELDS = ['title', 'subtitle', 'authors', 'series', 'series_index', 'description', 'publisher', 'published',
@@ -6,9 +7,9 @@ export const BOOK_FIELDS = ['title', 'subtitle', 'authors', 'series', 'series_in
   'spine_color', 'spine_text_color', 'spine_image', 'abs_url', 'abs_id', 'plex_url', 'plex_key', 'audible_url',
   'other_links', 'notes', 'hidden', 'source', 'source_key', 'meta_checked_at', 'pages_source',
   'drive_id', 'drive_name', 'drive_folder', 'drive_mime', 'drive_size', 'drive_modified', 'drive_thumb', 'drive_missing', 'source_id', 'kind',
-  'catalogue_status', 'cover_tried_at'];
+  'catalogue_status', 'cover_tried_at', 'cover_palette', 'spine_ratio'];
 
-const NUMERIC = new Set(['series_index', 'pages', 'location_position', 'spine_image', 'hidden', 'drive_size', 'drive_missing', 'source_id']);
+const NUMERIC = new Set(['spine_ratio', 'series_index', 'pages', 'location_position', 'spine_image', 'hidden', 'drive_size', 'drive_missing', 'source_id']);
 
 function clean(field, v) {
   if (v === undefined) return undefined;
@@ -36,6 +37,7 @@ export function updateBook(id, data) {
   for (const f of BOOK_FIELDS) { const v = clean(f, data[f]); if (v !== undefined) row[f] = v; }
   if ('title' in row) { if (!row.title) row.title = 'Untitled'; row.sort_title = sortTitle(row.title); }
   if ('authors' in row) row.author_sort = authorSort(row.authors);
+  if ('cover' in row && !('cover_palette' in row)) row.cover_palette = null; // worked out again from the new cover
   const cols = Object.keys(row);
   if (!cols.length) return;
   db.prepare(`UPDATE books SET ${cols.map(c => `${c} = @${c}`).join(', ')}, updated_at = datetime('now') WHERE id = @id`).run({ ...row, id });
@@ -98,7 +100,7 @@ export function seriesColorMap() {
   }
   return seriesCache;
 }
-export function invalidateSeriesColors() { seriesCache = null; }
+export function invalidateSeriesColors() { seriesCache = null; invalidateSpineCache(); }
 
 /** Default colour a series gets when none has been chosen. */
 export function defaultSeriesColor(name) { return clothColor(name); }
@@ -140,7 +142,7 @@ export function publicBook(b, files) {
     pages: b.pages, tags: b.tags ? b.tags.split(',').map(t => t.trim()).filter(Boolean) : [],
     binding: b.binding, room: b.room, location: b.location, location_position: b.location_position,
     cover: b.cover ? `/covers/${b.cover}` : null,
-    spine: { ...spineGeometry(b), ...sc, image: b.spine_image ? `/media/${b.spine_image}` : null },
+    spine: { ...spineGeometry(b), ...sc, image: b.spine_image ? `/media/${b.spine_image}` : null, ratio: b.spine_image && b.spine_ratio ? b.spine_ratio : null, d: spineDesign(b) },
     files: (files || []).filter(f => !f.missing).map(f => ({ id: f.id, format: f.format, size: f.size })),
     links: linksFor(b),
     kind: b.kind || null, drive: !!b.drive_id, drive_folder: b.drive_folder || null,

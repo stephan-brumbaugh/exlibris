@@ -165,9 +165,41 @@ api.patch('/books/:id', (req, res) => {
   delete body.cover; delete body.source_key; delete body.source;
   const before = getBook(id);
   if (body.pages !== undefined && String(body.pages) !== String(before.pages ?? '')) body.pages_source = body.pages ? 'manual' : null;
+  // A spine picture chosen from Decorations keeps its own proportions if it is tall and narrow.
+  if (body.spine_image !== undefined && String(body.spine_image ?? '') !== String(before.spine_image ?? '')) {
+    const m = body.spine_image ? getDb().prepare('SELECT width, height FROM media WHERE id = ?').get(Number(body.spine_image)) : null;
+    body.spine_ratio = m?.width && m?.height && m.height > m.width * 2 ? m.width / m.height : null;
+  }
   updateBook(id, body);
   res.json({ ok: true, book: getBook(id) });
 });
+
+// A photo of the real spine: straightened (tall), trimmed and kept as a picture in Decorations.
+api.post('/books/:id/spine-photo', imageUpload.single('photo'), asyncH(async (req, res) => {
+  const id = Number(req.params.id);
+  const book = getBook(id);
+  if (!book || !req.file) { if (req.file) fs.rm(req.file.path, { force: true }, () => {}); return res.status(400).json({ error: 'No photo' }); }
+  try {
+    let img = sharp(req.file.path, { failOn: 'none' }).rotate();
+    let { width, height } = await sharp(await img.toBuffer()).metadata();
+    let buf = await img.toBuffer();
+    if (width > height) { buf = await sharp(buf).rotate(90).toBuffer(); [width, height] = [height, width]; }
+    buf = await sharp(buf).resize({ height: Math.min(1200, height), withoutEnlargement: true }).jpeg({ quality: 86, mozjpeg: true }).toBuffer();
+    const meta = await sharp(buf).metadata();
+    const filename = `${token(10)}.jpg`;
+    fs.writeFileSync(path.join(config.mediaDir, filename), buf);
+    const info = getDb().prepare('INSERT INTO media (filename, original_name, mime, width, height, animated) VALUES (?, ?, ?, ?, ?, 0)')
+      .run(filename, `Spine – ${book.title}`.slice(0, 120), 'image/jpeg', meta.width, meta.height);
+    const old = book.spine_image ? getDb().prepare('SELECT * FROM media WHERE id = ?').get(book.spine_image) : null;
+    updateBook(id, { spine_image: Number(info.lastInsertRowid), spine_ratio: meta.width / meta.height });
+    // Replace an earlier spine photo of this book (but never a picture chosen from Decorations).
+    if (old && old.original_name === `Spine – ${book.title}`.slice(0, 120)) {
+      getDb().prepare('DELETE FROM media WHERE id = ?').run(old.id);
+      fs.rm(path.join(config.mediaDir, old.filename), { force: true }, () => {});
+    }
+    res.json({ ok: true, spine_image: Number(info.lastInsertRowid), ratio: meta.width / meta.height });
+  } finally { fs.rm(req.file.path, { force: true }, () => {}); }
+}));
 
 function removeUploadedFiles(bookId) {
   for (const f of bookFiles(bookId)) if (f.origin === 'upload' && f.path.startsWith(config.uploadsDir)) fs.rm(f.path, { force: true }, () => {});
@@ -572,13 +604,21 @@ api.post('/drive/covers', (req, res) => res.json({ job: startJob('drive-covers',
 api.get('/settings', (req, res) => res.json({ site: siteSettings(), defaults: DEFAULT_SITE, autoMetadata: autoMetadataEnabled() }));
 api.put('/settings', (req, res) => {
   const cur = siteSettings();
-  const { title, tagline, homeIntro, theme, autoMetadata, publicLibrary, publicDownloads, logo } = req.body || {};
+  const { title, tagline, homeIntro, theme, autoMetadata, publicLibrary, publicDownloads, logo, seasonal } = req.body || {};
   if (autoMetadata !== undefined) setSetting('autoMetadata', !!autoMetadata);
   setSetting('site', { ...cur, ...(title !== undefined && { title: String(title).slice(0, 80) || DEFAULT_SITE.title }),
     ...(tagline !== undefined && { tagline: String(tagline).slice(0, 160) }), ...(homeIntro !== undefined && { homeIntro: String(homeIntro).slice(0, 2000) }),
     ...(theme && typeof theme === 'object' && { theme }),
     ...(publicLibrary !== undefined && { publicLibrary: !!publicLibrary }), ...(publicDownloads !== undefined && { publicDownloads: !!publicDownloads }),
-    ...(logo !== undefined && { logo: Number(logo) || null }) });
+    ...(logo !== undefined && { logo: Number(logo) || null }),
+    ...(seasonal && typeof seasonal === 'object' && { seasonal: {
+      enabled: seasonal.enabled !== false, holidays: seasonal.holidays !== false, school: seasonal.school !== false, seasons: seasonal.seasons !== false,
+      off: Array.isArray(seasonal.off) ? seasonal.off.map(String).filter(k => /^[a-z0-9]+$/.test(k)).slice(0, 40) : [],
+      schoolStart: /^\d{2}-\d{2}$/.test(seasonal.schoolStart) ? seasonal.schoolStart : '08-20',
+      schoolEnd: /^\d{2}-\d{2}$/.test(seasonal.schoolEnd) ? seasonal.schoolEnd : '06-05',
+      amount: ['none', 'lights', 'some', 'lots'].includes(seasonal.amount) ? seasonal.amount : 'some',
+      effects: seasonal.effects !== false,
+    } }) });
   res.json({ site: siteSettings() });
 });
 api.post('/password', (req, res) => {

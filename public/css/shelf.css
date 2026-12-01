@@ -284,3 +284,75 @@ a.item.decor:hover img { transform: translateY(-4px); transition: transform .2s;
 .bc-sizer > .bc { transform-origin: top left; position: absolute; top: 0; left: 0; }
 .bc-fixed { width: max-content; }
 .bc-fixed .bc-rows { width: calc(var(--content-w) + 28px); box-sizing: border-box; }
+
+/* ───────────── Designed spines ───────────── */
+.sp-d { font-family: var(--sf, var(--spine-font)); --a: color-mix(in srgb, var(--t) 60%, var(--c)); }
+.sp-d .sp-title { font-weight: var(--sw, 400); letter-spacing: .03em; line-height: 1; padding: 2px 0; }
+.sp-d .sp-author { font-family: var(--sf, var(--spine-font)); }
+.sp-up .sp-title, .sp-up .sp-author { text-transform: uppercase; letter-spacing: .07em; }
+.sp-mark { font-size: calc(var(--fs-s) * 1.05); color: var(--a); line-height: 1; font-family: system-ui, sans-serif; }
+.sp-d .sp-bottom { display: flex; align-items: center; justify-content: center; }
+/* art: the cover's own left edge, with the title on a band of the series colour */
+.sp-t-art {
+  background-image: linear-gradient(90deg, rgba(0,0,0,.35), rgba(255,255,255,.14) 20%, rgba(255,255,255,0) 45%, rgba(0,0,0,.12) 72%, rgba(0,0,0,.4)), var(--art);
+  background-size: 100% 100%, cover; background-position: center, left center; justify-content: space-between;
+}
+.sp-t-art .sp-top { height: 9%; }
+.sp-t-art .sp-cols { flex: 0 1 auto; max-height: 68%; margin: 0 2px; padding: 8px 0; background: color-mix(in srgb, var(--c) 86%, transparent);
+  border-top: 2px solid var(--a); border-bottom: 2px solid var(--a); box-shadow: 0 0 6px rgba(0,0,0,.35); }
+.sp-t-art .sp-foot { background: color-mix(in srgb, var(--c) 80%, transparent); padding-top: 4px; }
+.sp-t-art .sp-bottom { height: 14px; background: color-mix(in srgb, var(--c) 80%, transparent); }
+/* split: a panel of the cover art at the head of the spine */
+.sp-t-split .sp-top { height: 28%; background: var(--art) left top / cover; border-bottom: 3px solid var(--a); box-shadow: inset 0 -6px 8px -6px rgba(0,0,0,.5); }
+.sp-t-split .sp-bottom { height: 16px; }
+/* band: a coloured block with the number in the series, like many modern paperbacks */
+.sp-t-band .sp-top { height: 15%; min-height: 20px; background: var(--a); color: var(--c); display: flex; align-items: center; justify-content: center; }
+.sp-t-band .sp-top .sp-mark { color: var(--c); }
+.sp-band-num { font-family: var(--sf, var(--spine-font)); font-size: calc(var(--fs) * 1.1); font-weight: 700; line-height: 1; }
+.sp-t-band .sp-bottom { height: 6%; background: var(--a); }
+.sp-t-band .sp-foot { padding-bottom: 6px; }
+/* stripe: double rules near the head and foot */
+.sp-t-stripe .sp-top { height: 12%; border-bottom: 4px double var(--a); }
+.sp-t-stripe .sp-bottom { height: 14%; border-top: 4px double var(--a); }
+.sp-t-stripe .sp-foot { padding-bottom: 3px; }
+/* cloth keeps the classic hardback / paperback looks above */
+
+/* ───────────── Books lying flat (in stacks) ───────────── */
+.item.is-flat { pointer-events: none; padding-bottom: 0; }
+.item.is-flat .flat-book { position: absolute; bottom: var(--plank-h); left: 0; pointer-events: auto; transition: transform .18s ease; filter: drop-shadow(0 2px 1px rgba(0,0,0,.35)); }
+.item.is-flat .flat-book .spine { position: absolute; left: 0; top: 0; transform-origin: top left; transition: none; }
+a.item.book.is-flat:hover .flat-book, a.item.book.is-flat:focus-visible .flat-book { transform: translateX(8px); }
+a.item.book.is-flat:hover .spine { filter: brightness(1.08); }
+
+/* ───────────── Cozy Nook ───────────── */
+.bc-cozy .bc-rows {
+  background-image:
+    linear-gradient(180deg, transparent 0, transparent calc(var(--pt) - 20px), rgba(0,0,0,.3) calc(var(--pt) - 1px), color-mix(in srgb, var(--plank) 60%, white) var(--pt), var(--plank) calc(var(--pt) + 3px), color-mix(in srgb, var(--plank) 65%, black) calc(var(--row-h) - 1px), rgba(0,0,0,.6) var(--row-h)),
+    radial-gradient(ellipse 60% 55% at 50% 0, rgba(255,214,150,.42), rgba(255,190,110,.12) 55%, transparent 75%),
+    linear-gradient(180deg, rgba(0,0,0,.4), transparent 24px),
+    repeating-linear-gradient(0deg, rgba(0,0,0,.2) 0 1px, transparent 1px 36px),
+    repeating-linear-gradient(90deg, rgba(0,0,0,calc(var(--grain) * .1)) 0 2px, transparent 2px 13px, rgba(255,255,255,calc(var(--grain) * .04)) 13px 14px, transparent 14px 29px);
+  background-size: 100% var(--row-h), 100% var(--row-h), 100% var(--row-h), auto, auto;
+  background-repeat: repeat-y, repeat-y, repeat-y, repeat, repeat;
+  box-shadow: inset 18px 0 22px -12px rgba(0,0,0,.65), inset -18px 0 22px -12px rgba(0,0,0,.65);
+}
+.bc-cozy.bc-frame { box-shadow: 0 30px 60px -20px rgba(0,0,0,.6), 0 0 80px -10px rgba(255,190,110,.18); }
+
+/* ───────────── Seasonal decorations & string lights ───────────── */
+.sx { position: absolute; pointer-events: none; }
+.sx-garland { inset: 0; z-index: 4; background-repeat: repeat; background-position: 0 0; }
+.sx-decor { z-index: 2; }
+.sx-decor svg { display: block; overflow: visible; filter: drop-shadow(2px 4px 4px rgba(0,0,0,.45)); }
+.sx-glow svg { filter: drop-shadow(0 0 10px rgba(255,190,90,.75)) drop-shadow(2px 4px 4px rgba(0,0,0,.4)); }
+.sx-glow .sx-flame { animation: sx-flicker 2.4s infinite ease-in-out; transform-box: fill-box; transform-origin: 50% 100%; }
+@keyframes sx-flicker { 0%, 100% { opacity: 1; transform: scale(1); } 30% { opacity: .85; transform: scale(.96, 1.04); } 60% { opacity: .95; transform: scale(1.03, .97); } }
+.sx-float svg { animation: sx-float 4s infinite ease-in-out; }
+@keyframes sx-float { 50% { transform: translateY(-8px); } }
+.sx-web { top: 0; right: 0; width: min(150px, 22%); aspect-ratio: 1; z-index: 4; transform: scaleX(-1); }
+.sx-web svg { width: 100%; height: 100%; }
+.sx-fall { position: fixed; inset: 0; pointer-events: none; z-index: 40; overflow: hidden; }
+.sx-fall span { position: absolute; top: -40px; animation: sx-fall linear infinite; }
+.sx-fall-snow span { filter: blur(.3px); }
+@keyframes sx-fall { from { transform: translate3d(0, -40px, 0) rotate(0); } 50% { transform: translate3d(30px, 50vh, 0) rotate(180deg); } to { transform: translate3d(-10px, 105vh, 0) rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .sx-glow .sx-flame, .sx-float svg { animation: none; } .sx-fall { display: none; } }
+.sp-2l .sp-title { white-space: normal; text-overflow: clip; line-height: 1.02; text-align: center; }

@@ -96,6 +96,25 @@ Either way, Ex Libris copies over every book file along with its cover, series, 
 - **Spine thickness** follows the page count: about 0.0028″ per page, plus the boards for a hardback.
 - **Series look like a set.** Every book in a series gets the same height, spine style and colour. You can choose each series' colour on the **Series** page, or take it from the first book's cover.
 
+## Spines, the Cozy Nook look and holiday decorations
+
+- **Designed spines.** Books without a spine photo get a spine that looks like a real one:
+  - a strip of the cover's own art, or bands in a colour taken from the cover;
+  - lettering that suits the genre (fantasy, romance, mystery, sci-fi, children's…), with the title sized to fit;
+  - the author's surname and a publisher mark at the foot.
+
+  Every book in a series shares one design, colour and height. To go back to the plain cloth look, use **Look → Spines → Simple** on a bookcase.
+- **Spine photos.** On a book's edit page, **📷 Photo of the real spine** lets you pick a photo, turn it upright and drag a box round the spine. The spine then appears on every bookcase at its real proportions.
+- **Cozy Nook** is a bookcase style with warm, lit shelves and fairy lights. Its *lived-in look* turns the odd book cover-out and lays a few in stacks. In the builder, select any book and press **F** to lay it flat; flat books next to each other pile into a stack.
+- **Holidays & seasons** (Settings) decorate every bookcase for the time of year:
+  - a garland or string of lights along each shelf;
+  - ornaments in the free space at the ends of shelves;
+  - optionally, falling snow or leaves.
+
+  Holidays include Christmas, Halloween, Thanksgiving, Valentine's, St Patrick's, Easter, the Fourth of July and New Year. The school calendar covers back to school, Teacher Appreciation Week and the end of the year, using your own school dates. The seasons fill the gaps between them.
+
+  Turn any of them off, or one bookcase (**Look → Holiday & seasonal decorations**). Preview any time of year with `?season=halloween` or `?date=2027-10-31` in the address.
+
 ## Series
 
 The **Series** page shows, for every series:

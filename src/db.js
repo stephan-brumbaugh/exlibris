@@ -202,6 +202,11 @@ const MIGRATIONS = [
 
   ALTER TABLE shelves ADD COLUMN section TEXT;
   `,
+  // 6 — designed spines (cover palette) and spine photos (their proportions)
+  `
+  ALTER TABLE books ADD COLUMN cover_palette TEXT;
+  ALTER TABLE books ADD COLUMN spine_ratio REAL;
+  `,
 ];
 
 export function openDb(file = config.dbFile) {

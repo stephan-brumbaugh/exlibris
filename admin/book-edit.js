@@ -29,7 +29,7 @@ function currentDraft() {
 function updatePreview() {
   const b = currentDraft();
   const t = resolveTheme(site.theme || {}, {});
-  const bc = el('div', { class: themeClasses(t), style: `${themeStyle({ ...t, rowHeight: 260 })};background:none` },
+  const bc = el('div', { class: themeClasses({ ...t, layout: 'fluid', lighting: 'none' }), style: `${themeStyle({ ...t, rowHeight: 260 })};background:none` },
     el('div', { class: 'bc-rows', style: { minHeight: '0', background: 'none', boxShadow: 'none', padding: 0 } }, renderItem({ id: 'p', kind: 'book', display: 'spine', book: b }, { rowH: 260, editable: true })));
   preview.replaceChildren(bc, b.cover ? el('img', { src: b.cover, alt: 'Cover' }) : generatedCover(b));
 }
@@ -119,8 +119,72 @@ async function pickSpineImage() {
     el('div', { class: 'row end', style: { marginTop: '12px' } }, el('button', { class: 'btn', onclick: () => { F.spine_image.value = ''; dirty = true; spineImgLabel(); dlg.close(); } }, 'No image'), el('button', { class: 'btn', onclick: () => dlg.close() }, 'Cancel')));
   document.body.append(dlg); dlg.showModal(); dlg.addEventListener('close', () => dlg.remove());
 }
+/** Photograph the real spine: pick a photo, turn it upright, drag a box round the spine, save. */
+function spinePhoto() {
+  let img = null, rot = 0, rc = null, scale = 1, box = null, drag = null;
+  const view = el('canvas', { class: 'crop-canvas', width: 600, height: 460 });
+  const ctx = view.getContext('2d');
+  const hint = el('p', { class: 'small muted' }, 'Choose a photo of the book’s spine. Turn it so the top of the book points up, then drag a box around just the spine.');
+  const file = el('input', { type: 'file', accept: 'image/*', onchange: e => {
+    const f = e.target.files[0]; if (!f) return;
+    const im = new Image();
+    im.onload = () => { img = im; rot = im.width > im.height ? 90 : 0; build(); };
+    im.src = URL.createObjectURL(f);
+  } });
+  function build() { // the photo turned by `rot`, at full size
+    const turned = rot % 180 !== 0;
+    rc = document.createElement('canvas');
+    rc.width = turned ? img.height : img.width; rc.height = turned ? img.width : img.height;
+    const c = rc.getContext('2d');
+    c.translate(rc.width / 2, rc.height / 2); c.rotate(rot * Math.PI / 180); c.drawImage(img, -img.width / 2, -img.height / 2);
+    scale = Math.min(640 / rc.width, 480 / rc.height);
+    view.width = Math.round(rc.width * scale); view.height = Math.round(rc.height * scale);
+    box = null; draw();
+  }
+  function draw() {
+    ctx.clearRect(0, 0, view.width, view.height);
+    if (!rc) return;
+    ctx.drawImage(rc, 0, 0, rc.width * scale, rc.height * scale);
+    if (box) {
+      ctx.fillStyle = 'rgba(0,0,0,.5)';
+      const [x, y, w, h] = norm(box);
+      ctx.fillRect(0, 0, rc.width * scale, y); ctx.fillRect(0, y + h, rc.width * scale, rc.height * scale - y - h);
+      ctx.fillRect(0, y, x, h); ctx.fillRect(x + w, y, rc.width * scale - x - w, h);
+      ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h);
+    }
+  }
+  const norm = b => [Math.min(b.x0, b.x1), Math.min(b.y0, b.y1), Math.abs(b.x1 - b.x0), Math.abs(b.y1 - b.y0)];
+  const pos = e => { const r = view.getBoundingClientRect(); const p = e.touches ? e.touches[0] : e; return [(p.clientX - r.left) * view.width / r.width, (p.clientY - r.top) * view.height / r.height]; };
+  const down = e => { if (!rc) return; e.preventDefault(); const [x, y] = pos(e); drag = true; box = { x0: x, y0: y, x1: x, y1: y }; draw(); };
+  const move = e => { if (!drag) return; e.preventDefault(); const [x, y] = pos(e); box.x1 = Math.max(0, Math.min(x, rc.width * scale)); box.y1 = Math.max(0, Math.min(y, rc.height * scale)); draw(); };
+  const up = () => { drag = false; };
+  view.addEventListener('mousedown', down); view.addEventListener('mousemove', move); window.addEventListener('mouseup', up);
+  view.addEventListener('touchstart', down, { passive: false }); view.addEventListener('touchmove', move, { passive: false }); view.addEventListener('touchend', up);
+  const turn = d => () => { if (!img) return; rot = (rot + d + 360) % 360; build(); };
+  const save = guard(async () => {
+    if (!rc) return toast('Choose a photo first', true);
+    let [x, y, w, h] = box && norm(box)[2] > 6 && norm(box)[3] > 6 ? norm(box).map(v => v / scale) : [0, 0, rc.width, rc.height];
+    const out = document.createElement('canvas'); out.width = Math.round(w); out.height = Math.round(h);
+    out.getContext('2d').drawImage(rc, x, y, w, h, 0, 0, out.width, out.height);
+    if (out.width > out.height) return toast('That box is wider than it is tall. Turn the photo so the spine stands upright first.', true);
+    const blob = await new Promise(r => out.toBlob(r, 'image/jpeg', 0.9));
+    const fd = new FormData(); fd.append('photo', blob, 'spine.jpg');
+    const r = await uploadForm(`/books/${id}/spine-photo`, fd);
+    F.spine_image.value = r.spine_image; media = null;
+    data = await api('GET', `/books/${id}`); spineImgLabel(); updatePreview();
+    dlg.close(); toast('Spine photo saved');
+  });
+  const dlg = el('dialog', { style: { maxWidth: '680px', width: '94vw' } },
+    el('h2', {}, 'Photo of the spine'), hint, file,
+    el('div', { class: 'row', style: { margin: '8px 0' } }, el('button', { class: 'btn small', onclick: turn(-90) }, '⟲ Turn left'), el('button', { class: 'btn small', onclick: turn(90) }, '⟳ Turn right'),
+      el('span', { class: 'small muted' }, 'Tip: photograph the spine straight on, in good light.')),
+    view,
+    el('div', { class: 'row end', style: { marginTop: '12px' } }, el('button', { class: 'btn', onclick: () => dlg.close() }, 'Cancel'), el('button', { class: 'btn primary', onclick: save }, 'Use this spine')));
+  document.body.append(dlg); dlg.showModal(); dlg.addEventListener('close', () => { window.removeEventListener('mouseup', up); dlg.remove(); });
+}
+
 const spineImgText = el('span', { class: 'small muted' });
-function spineImgLabel() { spineImgText.textContent = F.spine_image.value ? `Using image #${F.spine_image.value}` : 'Generated spine'; }
+function spineImgLabel() { spineImgText.textContent = F.spine_image.value ? 'Using a picture of the spine' : 'Designed from the cover, title and genre'; }
 
 /** Previous / Next through the list you came from on the Books page, with Save & next. */
 function prevNext(save) {
@@ -210,7 +274,10 @@ function render() {
           el('div', { class: 'wide' }, el('h3', {}, 'Other links'), links))),
         el('section', { class: 'panel' }, el('h2', {}, 'Spine'), el('div', { class: 'form-grid' },
           colorPair('spine_color', 'Spine colour (auto = series colour)'), colorPair('spine_text_color', 'Lettering colour'),
-          el('label', {}, 'Custom spine image', el('div', { class: 'row' }, el('button', { class: 'btn small', onclick: pickSpineImage }, 'Choose…'), spineImgText), F.spine_image))),
+          el('label', { class: 'wide' }, 'Spine picture', el('div', { class: 'row' },
+            el('button', { class: 'btn small primary', onclick: spinePhoto }, '📷 Photo of the real spine…'),
+            el('button', { class: 'btn small', onclick: pickSpineImage }, 'Choose from Decorations…'),
+            el('button', { class: 'btn small', onclick: () => { F.spine_image.value = ''; dirty = true; data.preview.spine.image = null; spineImgLabel(); updatePreview(); } }, 'Use the designed spine'), spineImgText), F.spine_image))),
         filesPanel(),
         el('section', { class: 'panel' }, el('h2', {}, 'Private'), el('div', { class: 'form-grid' },
           input('notes', 'Notes (never shown publicly)', { textarea: true }),

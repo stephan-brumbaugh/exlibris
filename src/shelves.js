@@ -143,7 +143,7 @@ export function saveShelfItems(shelfId, items) {
       if (kind === 'book' && !it.book_id) return;
       if (kind === 'decor' && !it.media_id) return;
       ins.run(shelfId, i, kind, kind === 'book' ? Number(it.book_id) : null, kind === 'decor' ? Number(it.media_id) : null,
-        ['spine', 'cover'].includes(it.display) ? it.display : 'inherit', it.size || null, it.text || null, it.link || null,
+        ['spine', 'cover', 'flat'].includes(it.display) ? it.display : 'inherit', it.size || null, it.text || null, it.link || null,
         kind === 'space' ? (int(it.width, 4, 600) ?? 40) : null, kind === 'decor' ? int(it.raise, 0, 100) : null);
     });
     db.prepare("UPDATE shelves SET updated_at = datetime('now') WHERE id = ?").run(shelfId);

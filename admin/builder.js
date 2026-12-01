@@ -1,5 +1,5 @@
 import { api, el, guard, toast, pageData, debounce, app, fmtIndex } from './common.js';
-import { renderItem, surname, scaledBookcase } from '/js/shelf-render.js';
+import { renderItem, surname, scaledBookcase, addVariety, stackFlats } from '/js/shelf-render.js';
 import { resolveTheme, themeStyle, themeClasses, PRESETS } from '/js/themes.js';
 import Sortable from '/vendor/sortable.js';
 
@@ -58,11 +58,14 @@ function drawStage() {
   const bc = el('section', { class: themeClasses(t), style: themeStyle(t) },
     el('header', { class: 'bc-crown' }, el('div', { class: 'bc-nameplate' }, shelf.name), shelf.description ? el('p', { class: 'bc-desc' }, shelf.description) : null),
     rowsEl);
-  for (const it of items) {
-    const n = renderItem({ ...it, id: it.key }, { shelfDisplay: shelf.display, rowH: t.rowHeight, editable: true });
+  const shown = t.variety ? addVariety(items, { shelfDisplay: shelf.display }) : items;
+  const nodes = shown.map(it => {
+    const n = renderItem({ ...it, id: it.key }, { shelfDisplay: shelf.display, rowH: t.rowHeight, editable: true, spineStyle: t.spineStyle, spineFonts: t.spineFonts });
     if (selected.has(it.key)) n.classList.add('sel');
-    rowsEl.append(n);
-  }
+    return n;
+  });
+  rowsEl.append(...nodes);
+  stackFlats(nodes, t.rowHeight);
   if (!items.length) rowsEl.append(el('div', { class: 'item', style: { color: 'var(--ink)', opacity: .7, padding: '0 20px 40px', fontFamily: 'var(--font)' } },
     manual() ? 'This shelf is empty — add books from the panel on the right →' : 'No books match these rules yet.'));
   const fixed = t.layout !== 'fluid';
@@ -121,6 +124,7 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'Escape') { selected.clear(); drawStage(); drawInspector(); }
   else if (e.key.toLowerCase() === 's' && selected.size && !e.metaKey && !e.ctrlKey) setDisplay('spine');
   else if (e.key.toLowerCase() === 'c' && selected.size && !e.metaKey && !e.ctrlKey) setDisplay('cover');
+  else if (e.key.toLowerCase() === 'f' && selected.size && !e.metaKey && !e.ctrlKey) setDisplay('flat');
   else if (e.key === 'Enter' && selected.size) insert([{ kind: 'break' }]);
 });
 
@@ -276,7 +280,7 @@ function addTab() {
   const chosen = new Set();
   let results = [];
   const addBtn = el('button', { class: 'btn primary', disabled: true }, 'Add selected');
-  const asSel = el('select', {}, el('option', { value: 'inherit' }, 'shelf default'), el('option', { value: 'spine' }, 'spine out'), el('option', { value: 'cover' }, 'cover out'));
+  const asSel = el('select', {}, el('option', { value: 'inherit' }, 'shelf default'), el('option', { value: 'spine' }, 'spine out'), el('option', { value: 'cover' }, 'cover out'), el('option', { value: 'flat' }, 'lying flat (stacked)'));
   const refreshAdd = () => { addBtn.disabled = !chosen.size; addBtn.textContent = chosen.size ? `Add ${chosen.size} book${chosen.size > 1 ? 's' : ''}` : 'Add selected'; };
   addBtn.onclick = () => {
     const picked = results.filter(b => chosen.has(b.id));
@@ -326,7 +330,7 @@ function addTab() {
 function selectedTab() {
   const sel = items.filter(i => selected.has(i.key));
   if (!sel.length) return el('div', { class: 'panel' }, el('p', { class: 'muted' }, 'Click anything on the shelf to select it. Shift-click selects a range; Ctrl/⌘-click adds to the selection. Drag to move — a selected group moves together.'),
-    el('p', { class: 'small muted' }, 'Keys: S = spine out, C = cover out, Enter = new shelf after selection, Delete = remove.'));
+    el('p', { class: 'small muted' }, 'Keys: S = spine out, C = cover out, F = lying flat, Enter = new shelf after selection, Delete = remove.'));
   const books = sel.filter(i => i.kind === 'book');
   const box = el('div', { class: 'panel stack' });
   if (sel.length === 1 && books.length === 1) {
@@ -336,7 +340,7 @@ function selectedTab() {
   } else box.append(el('h2', {}, `${sel.length} items selected`));
   if (books.length) {
     const cur = books.every(b => b.display === books[0].display) ? books[0].display : '';
-    box.append(el('label', {}, 'Show as', el('div', { class: 'row' }, ...[['inherit', 'Shelf default'], ['spine', 'Spine out'], ['cover', 'Cover out']].map(([v, l]) =>
+    box.append(el('label', {}, 'Show as', el('div', { class: 'row' }, ...[['inherit', 'Shelf default'], ['spine', 'Spine out'], ['cover', 'Cover out'], ['flat', 'Lying flat']].map(([v, l]) =>
       el('button', { class: `btn small${cur === v ? ' primary' : ''}`, onclick: () => setDisplay(v) }, l)))));
   }
   if (sel.length === 1 && sel[0].kind === 'decor') {
@@ -429,7 +433,11 @@ function styleTab() {
       el('label', {}, 'Default presentation', el('div', { class: 'row' }, ...[['mixed', 'Spines (per-book choice)'], ['cover', 'Covers']].map(([v, l]) =>
         el('button', { class: `btn small${(shelf.display === 'cover' ? 'cover' : 'mixed') === v ? ' primary' : ''}`, onclick: () => { patchShelf({ display: v }); drawInspector(); } }, l)))),
       el('label', {}, `Shelf height: ${t.rowHeight}px`, rowH),
-      choice('spineFont', 'Spine lettering', [['serif', 'Book serif'], ['classic', 'Garamond'], ['sans', 'Modern sans'], ['condensed', 'Condensed'], ['typewriter', 'Typewriter']]),
+      choice('spineStyle', 'Spines (books without a spine photo)', [['designed', 'Designed: cover art, lettering to suit the genre'], ['simple', 'Simple cloth bindings']]),
+      choice('spineFonts', 'Spine lettering', [['book', "Each book's own lettering"], ['theme', 'The font below for every book']]),
+      choice('spineFont', 'Font for every book / simple spines', [['serif', 'Book serif'], ['classic', 'Garamond'], ['sans', 'Modern sans'], ['condensed', 'Condensed'], ['typewriter', 'Typewriter']]),
+      choice('variety', 'Lived-in look', [['false', 'Books stand as arranged'], ['true', 'Now and then a cover faces out or a few books lie in a stack']]),
+      el('p', { class: 'small muted' }, 'The lived-in look only changes books left on “shelf default”. To lay a particular book down, select it and press F (or choose “Lying flat”); books lying flat next to each other form a stack.'),
       choice('layout', 'On different screens', [['fixed', 'Keep my arrangement exactly (the case scales to fit)'], ['fluid', 'Let books re-flow to fill the width']]),
       t.layout !== 'fluid' ? el('label', {}, `Shelf width: ${t.contentWidth}px of books per shelf`, el('input', { type: 'range', min: 700, max: 2000, step: 16, value: t.contentWidth,
         oninput: debounce(e => set('contentWidth', Number(e.target.value)), 150) })) : null),
@@ -438,6 +446,8 @@ function styleTab() {
         color('wood', 'Frame'), color('plank', 'Shelf boards'), color('back', 'Back panel'), color('page', 'Room / page'), color('ink', 'Text'), color('accent', 'Accent & gilt'))),
     el('div', { class: 'panel stack' }, el('h2', {}, 'Atmosphere'),
       choice('lighting', 'Lighting', [['none', 'Even'], ['warm', 'Warm lamp'], ['cool', 'Cool daylight'], ['spot', 'Shelf spotlights']]),
+      choice('lights', 'String lights along the shelves', [['none', 'None'], ['warm', 'Warm white fairy lights'], ['multi', 'Coloured lights']]),
+      choice('seasonal', 'Holiday & seasonal decorations', [['true', 'Yes (follows Settings → Holidays & seasons)'], ['false', 'Not on this bookcase']]),
       choice('labelStyle', 'Name plate & labels', [['brass', 'Brass plaque'], ['paper', 'Paper card'], ['chalk', 'Chalkboard'], ['none', 'Plain text']]),
       choice('frame', 'Frame', [['true', 'Wooden frame & crown'], ['false', 'No frame (floating shelves)']]),
       el('label', {}, 'Wood grain', el('input', { type: 'range', min: 0, max: 1, step: 0.05, value: t.grain ?? 0.4, oninput: debounce(e => set('grain', Number(e.target.value)), 80) })),

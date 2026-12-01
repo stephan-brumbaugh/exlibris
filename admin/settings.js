@@ -1,4 +1,5 @@
 import { api, el, guard, toast, pageData, app } from './common.js';
+import { OCCASIONS, SEASONAL_DEFAULTS, occasionFor } from '/js/seasonal.js';
 
 const root = app();
 let { site, autoMetadata } = await api('GET', '/settings');
@@ -24,6 +25,36 @@ const logo = el('select', {}, el('option', { value: '' }, '❦ (the built-in mar
 const rowH = el('input', { type: 'number', min: 160, max: 380, step: 10, value: site.theme?.rowHeight || 250 });
 const lighting = el('select', {}, ...[['', 'Preset default'], ['none', 'Even'], ['warm', 'Warm lamp'], ['cool', 'Cool daylight'], ['spot', 'Shelf spotlights']].map(([v, l]) => el('option', { value: v, selected: (site.theme?.lighting || '') === v }, l)));
 const layout = el('select', {}, el('option', { value: 'fixed', selected: (site.theme?.layout || 'fixed') === 'fixed' }, 'Keep arrangements exactly; scale bookcases to fit'), el('option', { value: 'fluid', selected: site.theme?.layout === 'fluid' }, 'Let books re-flow to fill each screen'));
+// Holidays & seasons
+const sea = { ...SEASONAL_DEFAULTS, ...(site.seasonal || {}) };
+const seaOn = el('input', { type: 'checkbox', checked: sea.enabled });
+const groupBox = Object.fromEntries(['holidays', 'school', 'seasons'].map(g => [g, el('input', { type: 'checkbox', checked: sea[g] })]));
+const occBox = Object.fromEntries(OCCASIONS.map(o => [o.key, el('input', { type: 'checkbox', checked: !(sea.off || []).includes(o.key) })]));
+const mmdd = v => { const d = el('input', { type: 'date' }); d.value = `${new Date().getFullYear()}-${v}`; return d; };
+const schoolStart = mmdd(sea.schoolStart), schoolEnd = mmdd(sea.schoolEnd);
+const amount = el('select', {}, ...[['lights', 'Just the garlands and string lights'], ['some', 'Garlands plus a few ornaments'], ['lots', 'Garlands plus ornaments on most shelves'], ['none', 'Nothing (seasonal decorations off)']].map(([v, l]) => el('option', { value: v, selected: sea.amount === v }, l)));
+const effects = el('input', { type: 'checkbox', checked: sea.effects });
+const fmt = d => d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+function seasonalPanel() {
+  const y = new Date().getFullYear();
+  const now = occasionFor(new Date(), sea);
+  const groupLabels = { holidays: 'Holidays', school: 'School calendar', seasons: 'Seasons (between holidays)' };
+  return el('section', { class: 'panel stack' }, el('h2', {}, 'Holidays & seasons'),
+    el('p', { class: 'muted small' }, 'Every bookcase is decorated for the time of year — string lights or a garland along each shelf, and ornaments in the free space at the ends of shelves. Your own decorations stay where you put them. A bookcase can opt out in its Look tab.'),
+    el('p', {}, 'Showing today: ', el('b', {}, now ? now.label : 'nothing'), now ? el('a', { href: `/?season=${now.key}`, target: '_blank', style: { marginLeft: '8px' } }, 'see it ↗') : null),
+    el('label', { class: 'inline' }, seaOn, 'Decorate for holidays and seasons'),
+    el('label', {}, 'How much', amount),
+    el('label', { class: 'inline' }, effects, 'Falling snow, leaves, hearts or confetti (skipped for visitors who turn motion down)'),
+    ...['holidays', 'school', 'seasons'].map(g => el('div', { class: 'stack' },
+      el('label', { class: 'inline' }, groupBox[g], el('b', {}, groupLabels[g])),
+      g === 'school' ? el('div', { class: 'row' }, el('label', {}, 'First day of school', schoolStart), el('label', {}, 'Last day of school', schoolEnd)) : null,
+      el('div', { class: 'season-list' }, ...OCCASIONS.filter(o => o.group === g).map(o => {
+        const [a, b] = o.when(y, { schoolStart: sea.schoolStart, schoolEnd: sea.schoolEnd });
+        return el('label', { class: 'inline' }, occBox[o.key], `${o.label} `, el('span', { class: 'small muted' }, `${fmt(a)} – ${fmt(b)}`), ' ', el('a', { class: 'small', href: `/?season=${o.key}`, target: '_blank' }, 'preview'));
+      })))),
+    el('p', { class: 'small muted' }, 'Preview any time of year by adding ?season=halloween (or ?date=2027-10-31) to a page address; ?season=none hides them.'));
+}
+
 const font = el('select', {}, ...[['serif', 'Book serif'], ['classic', 'Garamond'], ['sans', 'Modern sans'], ['typewriter', 'Typewriter']].map(([v, l]) => el('option', { value: v, selected: (site.theme?.font || 'serif') === v }, l)));
 
 root.append(
@@ -32,6 +63,7 @@ root.append(
   el('section', { class: 'panel stack' }, el('h2', {}, 'Default look'),
     el('p', { class: 'muted small' }, 'Used by the home page and by every shelf that has not picked its own style.'), sw,
     el('div', { class: 'form-grid' }, el('label', {}, 'Shelf height (px)', rowH), el('label', {}, 'Lighting', lighting), el('label', {}, 'Page font', font), el('label', {}, 'On different screens', layout))),
+  seasonalPanel(),
   el('section', { class: 'panel stack' }, el('h2', {}, 'Visitors'),
     el('label', { class: 'inline' }, pubLib, 'Anyone can browse the library without signing in'),
     el('label', { class: 'inline' }, pubDl, 'Visitors can download e-books and PDFs (you always can when signed in)'),
@@ -43,7 +75,10 @@ root.append(
     const theme = { preset, rowHeight: Number(rowH.value) || 250, font: font.value, layout: layout.value };
     if (lighting.value) theme.lighting = lighting.value;
     site = (await api('PUT', '/settings', { title: title.value, tagline: tagline.value, homeIntro: intro.value, theme, autoMetadata: auto.checked,
-      publicLibrary: pubLib.checked, publicDownloads: pubDl.checked, logo: logo.value || null })).site;
+      publicLibrary: pubLib.checked, publicDownloads: pubDl.checked, logo: logo.value || null,
+      seasonal: { enabled: seaOn.checked, holidays: groupBox.holidays.checked, school: groupBox.school.checked, seasons: groupBox.seasons.checked,
+        off: OCCASIONS.filter(o => !occBox[o.key].checked).map(o => o.key), schoolStart: schoolStart.value.slice(5) || '08-20', schoolEnd: schoolEnd.value.slice(5) || '06-05',
+        amount: amount.value, effects: effects.checked } })).site;
     toast('Saved');
   }) }, 'Save settings')),
   el('section', { class: 'panel stack', style: { marginTop: '18px' } }, el('h2', {}, 'Admin password'),

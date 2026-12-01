@@ -9,6 +9,7 @@ import { publicPage } from '../views.js';
 import { resolveTheme } from '../../public/js/themes.js';
 import { escapeHtml as h, safeFilename } from '../util.js';
 import { isAuthed } from '../auth.js';
+import { coverStrip } from '../spines.js';
 import { searchAll, surprise, bookTopics, searchFacets } from '../search.js';
 
 export const publicRouter = express.Router();
@@ -141,6 +142,11 @@ function sendBookFile(req, res, next, inline) {
 }
 publicRouter.get('/files/:id/download', (req, res, next) => sendBookFile(req, res, next, false));
 publicRouter.get('/files/:id/read', (req, res, next) => sendBookFile(req, res, next, true));
+
+publicRouter.get('/covers/strip/:file', async (req, res, next) => {
+  if (!/^[a-f0-9]{8,40}\.jpg$/.test(req.params.file)) return next();
+  try { const f = await coverStrip(req.params.file); if (!f) return next(); res.sendFile(f, { maxAge: '365d', immutable: true }); } catch { next(); }
+});
 
 publicRouter.get('/covers/:file', (req, res, next) => {
   if (!/^[a-f0-9]{8,40}\.jpg$/.test(req.params.file)) return next();

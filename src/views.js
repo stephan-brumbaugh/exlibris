@@ -20,6 +20,7 @@ export function publicPage({ title, body, data = {}, theme = null, script = 'pub
 <title>${h(title ? `${title} · ${site.title}` : site.title)}</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/css/site.css?v=${V}">
+<link rel="stylesheet" href="/css/fonts.css?v=${V}">
 <link rel="stylesheet" href="/css/shelf.css?v=${V}">
 </head>
 <body class="pub ${h(bodyClass)}${t.wallpaper ? ' has-wallpaper' : ''}" style="${h(pageStyle(t))}">
@@ -30,7 +31,7 @@ export function publicPage({ title, body, data = {}, theme = null, script = 'pub
   </form>
 </header>
 <main id="main">${body}</main>
-<script type="application/json" id="page-data">${json({ site: { title: site.title, tagline: site.tagline, downloads: data.canDownload !== false }, ...data })}</script>
+<script type="application/json" id="page-data">${json({ site: { title: site.title, tagline: site.tagline, downloads: data.canDownload !== false, seasonal: site.seasonal || {} }, ...data })}</script>
 <script type="module" src="/js/${script}?v=${V}"></script>
 </body>
 </html>`;
@@ -50,6 +51,7 @@ export function adminPage({ title, body, data = {}, script = null, active = '' }
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${h(title)} · ${h(site.title)} admin</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/fonts.css?v=${V}">
 <link rel="stylesheet" href="/css/shelf.css?v=${V}">
 <link rel="stylesheet" href="/css/admin.css?v=${V}">
 </head>

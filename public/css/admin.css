@@ -162,3 +162,5 @@ td input.cell { width: 100%; padding: 4px 6px; }
 .builder-stage .item.space { outline: 1px dashed rgba(77,163,255,.7); outline-offset: -6px; justify-content: center; }
 .builder-stage .space-hint { color: #4da3ff; font: 12px var(--font); padding-bottom: 30px; }
 .builder-stage .bc-sizer { margin: 0; }
+.crop-canvas { max-width: 100%; height: auto; margin: 0 auto; background: #1d1a17; border-radius: 8px; cursor: crosshair; touch-action: none; display: block; }
+.season-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 4px 16px; padding-left: 24px; }

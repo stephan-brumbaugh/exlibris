@@ -1,3 +1,4 @@
+import { backfillPalettes } from './spines.js';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
@@ -25,6 +26,12 @@ export function createApp() {
   });
   app.use(express.static(path.join(root, 'public'), { maxAge: '1h', index: false }));
   app.use('/admin-js', express.static(path.join(root, 'admin'), { maxAge: '1h' }));
+  // Spine fonts (from @fontsource), by package and file name only.
+  app.get('/fonts/:pkg/:file', (req, res, next) => {
+    const { pkg, file } = req.params;
+    if (!/^[a-z-]+$/.test(pkg) || !/^[a-z0-9-]+\.woff2$/.test(file)) return next();
+    res.sendFile(path.join(root, 'node_modules/@fontsource', pkg, 'files', file), { maxAge: '365d', immutable: true }, err => err && next());
+  });
   app.get('/vendor/sortable.js', (req, res) => res.sendFile(path.join(root, 'node_modules/sortablejs/modular/sortable.core.esm.js'), { maxAge: '7d' }));
   app.use('/admin', adminRouter);
   app.use(publicRouter);
@@ -56,6 +63,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     await fetchDriveCovers(j, {});
     return out;
   });
+  // Cover colours for designed spines: worked out for any cover that doesn't have them yet.
+  let palBusy = false;
+  const palettes = async () => { if (palBusy) return; palBusy = true; try { while (await backfillPalettes(200) === 200) { /* keep going */ } } catch (e) { console.warn('palettes:', e.message); } finally { palBusy = false; } };
+  setTimeout(palettes, 3000);
+  setInterval(palettes, 60e3);
   setTimeout(syncDrive, 60e3);
   setInterval(syncDrive, 3600e3);
 }

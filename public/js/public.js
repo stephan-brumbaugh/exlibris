@@ -1,7 +1,10 @@
+import { currentOccasion, decorate as decorateCase, fallingEffect } from './seasonal.js';
 import { el, renderShelf, renderItem, fillRows, generatedCover, fmtIndex, surname, scaledBookcase } from './shelf-render.js';
 import { themeStyle, themeClasses } from './themes.js';
 
 const data = JSON.parse(document.getElementById('page-data').textContent);
+const SEASONAL = data.site?.seasonal || {};
+const OCCASION = currentOccasion(SEASONAL);
 
 function fmtSize(n) {
   if (!n) return '';
@@ -21,10 +24,11 @@ export function bookcase({ shelf, theme, items, viewOverride = null, rowH = null
   const root = el('section', { class: themeClasses(t), style: themeStyle(t), 'aria-label': shelf.name },
     crown ? el('header', { class: 'bc-crown' }, el('div', { class: 'bc-nameplate' }, shelf.name), shelf.description ? el('p', { class: 'bc-desc' }, shelf.description) : null) : null,
     rows);
-  renderShelf(rows, items, { shelfDisplay: shelf.display, viewOverride, rowH: t.rowHeight });
-  if (!fixed) return { root, rows, rowH: t.rowHeight, fit: () => 1 };
+  renderShelf(rows, items, { shelfDisplay: shelf.display, viewOverride, rowH: t.rowHeight, spineStyle: t.spineStyle, spineFonts: t.spineFonts, variety: t.variety && !viewOverride });
+  const decorate = () => decorateCase(rows, { theme: t, occasion: OCCASION, cfg: SEASONAL, rowH: t.rowHeight, seed: shelf.slug || shelf.name, small: !!rowH });
+  if (!fixed) return { root, rows, rowH: t.rowHeight, fit: () => 1, decorate };
   const sc = scaledBookcase(root);
-  return { root: sc.sizer, rows, rowH: t.rowHeight, fit: sc.fit };
+  return { root: sc.sizer, rows, rowH: t.rowHeight, fit: sc.fit, decorate };
 }
 
 /* ───────────── Spine tooltip ───────────── */
@@ -33,7 +37,7 @@ function setupTooltip(container, books) {
   if (matchMedia('(hover: none)').matches) return;
   tip = tip || document.body.appendChild(el('div', { class: 'spine-tip', role: 'presentation' }));
   container.addEventListener('mouseover', e => {
-    const a = e.target.closest('.item.book.is-spine');
+    const a = e.target.closest('.item.book.is-spine, .item.book.is-flat');
     if (!a) return;
     const b = books.get(Number(a.dataset.bookId));
     if (!b) return;
@@ -238,6 +242,7 @@ function shelfPage() {
     const s1 = current.fit();
     fillRows(current.rows, current.rowH, 3, s1);
     current.fit();
+    current.decorate();
     applyFilter();
     setBookOrder([...current.rows.querySelectorAll('.item.book')].map(n => Number(n.dataset.bookId)));
   };
@@ -275,7 +280,8 @@ function shelfPage() {
   draw();
   interceptBookLinks(host);
   setupTooltip(host, books);
-  let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { const sc = current.fit(); fillRows(current.rows, current.rowH, 3, sc); current.fit(); }, 150); });
+  let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { const sc = current.fit(); fillRows(current.rows, current.rowH, 3, sc); current.fit(); current.decorate(); }, 150); });
+  if (data.page === 'shelf') fallingEffect(OCCASION, SEASONAL);
 }
 
 function homePage() {
@@ -296,10 +302,12 @@ function homePage() {
     if (list.length) groups.push({ title, sub, list });
   }
   for (const sh of shelves) if (sh.shelf.section && !groups.some(g => g.section === sh.shelf.section)) groups.push({ section: sh.shelf.section, title: sh.shelf.section, list: shelves.filter(x => x.shelf.section === sh.shelf.section) });
+  const cases = [];
   for (const g of groups) {
     const grid = el('section', { class: 'hall', 'aria-label': g.title });
     for (const s of g.list) {
       const bc = bookcase({ shelf: s.shelf, theme: s.theme, items: s.items, rowH: 150 });
+      cases.push(bc);
       grid.append(el('a', { class: 'hall-card', href: `/shelf/${s.shelf.slug}`, 'aria-label': `${s.shelf.name}, ${s.total} books` }, bc.root,
         el('div', { class: 'hall-meta' }, el('span', {}, `${s.total} ${s.shelf.section ? 'item' : 'book'}${s.total === 1 ? '' : 's'}`), el('span', {}, 'Browse →'))));
     }
@@ -307,6 +315,9 @@ function homePage() {
     hall.append(el('div', { class: 'hall-group' }, showHeads ? el('h2', { class: 'section-title' }, g.title) : null, showHeads && g.sub ? el('p', { class: 'hall-sub' }, g.sub) : null, grid));
   }
   if (data.facets?.topics) hall.before(finderStrip());
+  requestAnimationFrame(() => cases.forEach(c => c.decorate()));
+  let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => cases.forEach(c => c.decorate()), 200); });
+  fallingEffect(OCCASION, SEASONAL);
   if (recent?.length) {
     const sec = document.getElementById('recent');
     const items = recent.map(b => ({ id: `r${b.id}`, kind: 'book', display: 'cover', book: b }));
