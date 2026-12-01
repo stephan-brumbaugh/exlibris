@@ -56,8 +56,11 @@ export function bookFiles(id) {
 export function thicknessInches(b) {
   const binding = (b.binding || '').toLowerCase();
   const hard = binding.startsWith('hard');
-  // Magazines and posters are thin; keep them wide enough to read on the shelf.
-  if (b.pages > 0) return Math.max(binding === 'magazine' ? 0.55 : 0.4, Math.round((b.pages * 0.0028 + (hard ? 0.25 : 0.06)) * 100) / 100);
+  // Magazines are thin; keep them wide enough to read on the shelf. Every other binding keeps its original size.
+  if (b.pages > 0) {
+    const t = Math.round((b.pages * 0.0028 + (hard ? 0.25 : 0.06)) * 100) / 100;
+    return binding === 'magazine' ? Math.max(0.55, t) : t;
+  }
   if (binding === 'magazine') return 0.55 + ((hashString(`${b.id}`) % 100) / 100) * 0.3;
   const r = (hashString(`${b.id}:${b.title}`) % 1000) / 1000;
   if (hard) return 1.0 + r * 0.6;
@@ -190,6 +193,8 @@ export function queryBooks(rules = {}, { sort = 'author', includeHidden = false,
   }
   if (rules.source) { where.push('source_id = @srcid'); args.srcid = Number(rules.source); }
   if (rules.kind) { where.push('kind = @bkind'); args.bkind = String(rules.kind); }
+  // Items that exist only because of a Google Drive folder stay out of a smart shelf unless it asks for them.
+  if (rules.noDriveOnly) where.push("COALESCE(books.source,'') <> 'drive'");
   if (Number(rules.minSeries) > 1) {
     where.push("(SELECT COUNT(*) FROM books s2 WHERE s2.series = books.series COLLATE NOCASE AND s2.hidden = 0) >= @minSeries");
     args.minSeries = Number(rules.minSeries);

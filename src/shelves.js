@@ -86,7 +86,9 @@ export function reorderShelves(ids) {
 export function shelfItems(shelf, { includeHidden = false } = {}) {
   const db = getDb();
   if (shelf.kind === 'smart') {
-    const books = withFiles(queryBooks({ ...(shelf.rules || {}), collection: shelf.collection }, { sort: shelf.sort, includeHidden }));
+    const r = shelf.rules || {};
+    const wantsDrive = r.includeDrive || r.driveFolder || r.source || r.kind;
+    const books = withFiles(queryBooks({ ...r, collection: shelf.collection, noDriveOnly: !wantsDrive }, { sort: shelf.sort, includeHidden }));
     const items = [];
     let lastGroup;
     const groupBy = shelf.rules?.groupBy; // 'author' | 'series' | 'location' | undefined

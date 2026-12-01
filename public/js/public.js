@@ -288,20 +288,20 @@ function homePage() {
   stats.replaceChildren(...parts.map(p => el('span', {}, p)));
   const hall = document.getElementById('hall');
   if (!shelves.length) hall.append(el('p', { class: 'hall-empty' }, 'No shelves yet. Sign in to the admin area to build your first bookcase.'));
-  // Shelves with a section name (e.g. "Woodworking") get their own heading; the rest group by collection.
+  // The usual groups come first, unchanged; shelves with a section name (e.g. "Woodworking") follow under their own headings.
   const groups = [];
-  for (const sh of shelves) if (sh.shelf.section && !groups.some(g => g.section === sh.shelf.section)) groups.push({ section: sh.shelf.section, title: sh.shelf.section, list: shelves.filter(x => x.shelf.section === sh.shelf.section) });
   const rest = shelves.filter(x => !x.shelf.section);
-  for (const [key, title, sub] of [['physical', 'At home', 'The real bookcases around the house'], ['digital', 'Digital library', 'E-books, PDFs, audiobooks and Drive files'], ['any', 'Other shelves', null]]) {
+  for (const [key, title, sub] of [['physical', 'At home', 'The real bookcases around the house'], ['digital', 'Digital library', 'E-books, PDFs and audiobooks'], ['any', 'Other shelves', null]]) {
     const list = rest.filter(x => (x.shelf.collection || 'any') === key);
     if (list.length) groups.push({ title, sub, list });
   }
+  for (const sh of shelves) if (sh.shelf.section && !groups.some(g => g.section === sh.shelf.section)) groups.push({ section: sh.shelf.section, title: sh.shelf.section, list: shelves.filter(x => x.shelf.section === sh.shelf.section) });
   for (const g of groups) {
     const grid = el('section', { class: 'hall', 'aria-label': g.title });
     for (const s of g.list) {
       const bc = bookcase({ shelf: s.shelf, theme: s.theme, items: s.items, rowH: 150 });
       grid.append(el('a', { class: 'hall-card', href: `/shelf/${s.shelf.slug}`, 'aria-label': `${s.shelf.name}, ${s.total} books` }, bc.root,
-        el('div', { class: 'hall-meta' }, el('span', {}, `${s.total} item${s.total === 1 ? '' : 's'}`), el('span', {}, 'Browse →'))));
+        el('div', { class: 'hall-meta' }, el('span', {}, `${s.total} ${s.shelf.section ? 'item' : 'book'}${s.total === 1 ? '' : 's'}`), el('span', {}, 'Browse →'))));
     }
     const showHeads = groups.length > 1;
     hall.append(el('div', { class: 'hall-group' }, showHeads ? el('h2', { class: 'section-title' }, g.title) : null, showHeads && g.sub ? el('p', { class: 'hall-sub' }, g.sub) : null, grid));

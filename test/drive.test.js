@@ -88,6 +88,15 @@ test('a Drive folder syncs into the library, with its catalogue contents', async
   assert.equal(books.queryBooks({ collection: 'digital' }).length, 5);
 });
 
+test('an existing smart digital bookcase does not fill up with Drive files', () => {
+  const ebook = books.createBook({ title: 'An E-book', authors: 'Someone', abs_url: 'http://abs/1' });
+  const id = shelves.createShelf({ name: 'Digital Library', kind: 'smart', collection: 'digital', rules: {} });
+  const ids = () => shelves.shelfItems(shelves.getShelf(id)).filter(i => i.kind === 'book').map(i => i.book_id ?? i.book?.id);
+  assert.deepEqual(ids(), [ebook]);
+  shelves.updateShelf(id, { rules: { includeDrive: '1' } });
+  assert.ok(ids().length > 1);
+});
+
 test('contents search, filters and Surprise me', () => {
   const r = Q.searchAll('blanket chests', { hideColumns: true });
   assert.equal(r.groups[0].book.drive, true);

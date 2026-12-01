@@ -482,6 +482,7 @@ function settingsTab() {
       rule('q', 'Text anywhere', 'e.g. dragon'), rule('author', 'Author contains', 'e.g. Pratchett'), rule('series', 'Series contains', 'e.g. Discworld'),
       rule('tag', 'Has tag', 'e.g. Science Fiction'),
       rule('driveFolder', 'Google Drive folder (and its sub-folders)', 'e.g. Woodworking/Magazines'), rule('location', 'Home shelf code starts with', 'e.g. B'), rule('room', 'Room is', 'e.g. Bedroom Right'),
+      sel('includeDrive', 'Google Drive files', [['', 'Leave out (unless a Drive folder is chosen above)'], ['1', 'Include them']]),
       sel('has', 'Must have', [['', 'Anything'], ['files', 'A digital file'], ['audio', 'An audiobook link'], ['physical', 'A physical copy at home'], ['cover', 'A cover image']]),
       sel('format', 'File format', [['', 'Any'], ['epub', 'EPUB'], ['pdf', 'PDF'], ['mobi', 'MOBI'], ['azw3', 'AZW3'], ['cbz', 'CBZ']]),
       rule('binding', 'Format is (comma list)', 'Hardback, Paperback'),
