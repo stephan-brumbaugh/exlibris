@@ -121,6 +121,43 @@ From there you can rename or merge series. You can also create series shelves: e
 3. **Preview, then Apply.** Applying rearranges the digital Bookcases to match the plan. You can still fine-tune it by dragging books in the builder, then use **Save as home locations** in its Settings tab.
 4. **Follow the printable lists.** The *take-off* list is grouped by where each book is now; the *put-away* list is grouped by where it's going. Tick books off as you move them, then press **Finish**. **Undo everything** restores the original layout.
 
+## Google Drive folders
+
+The **Admin → Google Drive** page adds Drive folders to the library. Every file becomes an item that opens in, or downloads from, Google Drive. Only the cover pictures are copied to the server.
+
+- **Connect** with one of:
+  - a **service account** key — works for private folders: share each folder with the service account's email as a Viewer;
+  - an **API key** — works only for folders shared "Anyone with the link".
+- **Add a folder** by pasting its link. Every hour Ex Libris re-reads it:
+  - new files appear;
+  - renamed files are re-titled (unless you edited the title yourself);
+  - files removed from Drive are flagged, never deleted.
+- **Catalogue Sheet (optional).** A Google Sheet with **Files** and **Topics** tabs, like the Woodworking Catalogue, adds two things:
+  - page counts;
+  - a searchable contents list for each file, with printed and PDF page numbers and skill levels. Skill levels are guessed from the title unless the Sheet has a *Skill level* column.
+  - Rows are matched to files by the Drive ID in *File link*, never by file name.
+- **Bookcases…** turns any sub-folder into a bookcase you can arrange by hand:
+  - new files in that folder are added to its end automatically;
+  - for long magazine runs, "plaque every N issues" adds labelled shelves (e.g. *Fine Woodworking 1–50*).
+  - Smart shelves can also use a *Google Drive folder* rule.
+- **Home page sections.** Give shelves a section name (for example "Woodworking"). Each section then gets its own heading on the home page.
+
+**Search** covers titles and catalogued contents:
+- every word must match, and "quoted phrases" work;
+- filter by skill level and kind of publication;
+- regular columns (Letters, Q&A…) are hidden unless you ask for them.
+
+**🎲 Surprise me** picks a random project.
+
+### Keeping two libraries apart
+
+Each Ex Libris app has its own database in its own `/data` folder. Folders added to one app never appear in another, and adding a folder never changes your Drive or your Sheets. To run a separate library — for example one for students — install the same image a second time:
+
+- use a different app name and port;
+- give it its own data dataset;
+- use its own `ADMIN_PASSWORD`;
+- add only the folders that library should show.
+
 ## Audiobooks
 
 - **Audiobookshelf:** go to **Audio links**, enter the server address, an API token and (optionally) the library id, then click **Save & read catalogue**.

@@ -26,6 +26,7 @@ root.append(
       if (bad.length) toast(bad.map(b => `${b.name}: ${b.error}`).join('\n'), true);
       media = await api('GET', '/media'); draw(); toast(`Uploaded ${r.results.length - bad.length} image(s)`);
     }) }),
-    el('p', { class: 'small muted' }, 'Tip: images with transparent backgrounds look best standing on a shelf.')),
+    el('p', { class: 'small muted' }, 'Tip: images with transparent backgrounds look best standing on a shelf.'),
+    el('button', { class: 'btn small', onclick: guard(async () => { const r = await api('POST', '/media/builtin'); media = await api('GET', '/media'); draw(); toast(r.added ? `Added ${r.added} woodshop decorations` : 'They are already here'); }) }, 'Add the woodshop decorations (plant, pencil jar, hand plane, mallet, square, lamp)')),
   grid);
 draw();

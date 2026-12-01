@@ -61,7 +61,45 @@ function ownedBadges(b) {
   return tags.length ? el('p', { class: 'bk-owned' }, ...tags.map(t => el('span', {}, t))) : null;
 }
 
-function bookCard(b, { modal = false } = {}) {
+const SKILL_NOTE = 'Skill levels marked * are guesses from the title. “p.” is the page printed in the publication; “PDF p.” is the page in the file.';
+export function pageRef(t) {
+  const bits = [];
+  if (t.printed) bits.push(`p. ${t.printed}`);
+  if (t.pdf) bits.push(`PDF p. ${t.pdf}`);
+  if (!bits.length && t.contentsPdf) bits.push(`listed on contents, PDF p. ${t.contentsPdf}`);
+  return bits.join(' · ');
+}
+export function skillBadge(t) {
+  if (!t.skill) return null;
+  return el('span', { class: `skill sk-${t.skill.toLowerCase()}`, title: t.estimated ? 'Estimated from the title — not checked' : 'From the catalogue' }, t.skill + (t.estimated ? '*' : ''));
+}
+
+/** The publication's contents list, with a filter. Regular columns (Letters, Q&A…) are hidden unless asked for. */
+function contentsList(b, focus) {
+  const topics = b.topics || [];
+  if (!topics.length) return null;
+  const showCols = el('input', { type: 'checkbox' });
+  const filter = el('input', { type: 'search', placeholder: 'Filter this contents list', class: 'fc-filter' });
+  const list = el('ol', { class: 'fc-list' });
+  const draw = () => {
+    const q = filter.value.trim().toLowerCase();
+    list.replaceChildren(...topics.filter(t => (showCols.checked || t.kind !== 'column' || t.id === focus) && (!q || t.topic.toLowerCase().includes(q)))
+      .map(t => el('li', { class: `${t.kind === 'column' ? 'is-col' : ''}${t.id === focus ? ' focus' : ''}` },
+        el('span', { class: 'fc-topic' }, t.topic), el('span', { class: 'fc-right' }, skillBadge(t), el('span', { class: 'pg' }, pageRef(t))))));
+    if (!list.children.length) list.append(el('li', { class: 'empty' }, 'No entries match.'));
+  };
+  showCols.addEventListener('change', draw);
+  filter.addEventListener('input', draw);
+  draw();
+  if (focus) requestAnimationFrame(() => list.querySelector('.focus')?.scrollIntoView({ block: 'center' }));
+  const cols = topics.filter(t => t.kind === 'column').length;
+  return el('section', { class: 'bk-contents' },
+    el('h3', {}, `Contents · ${topics.length} entr${topics.length === 1 ? 'y' : 'ies'}`),
+    el('div', { class: 'fc-tools' }, filter, cols ? el('label', { class: 'fc-cols' }, showCols, ` Show regular columns (${cols})`) : null),
+    list, el('p', { class: 'fine' }, SKILL_NOTE));
+}
+
+function bookCard(b, { modal = false, focus = null } = {}) {
   const searchLink = (q, label) => el('a', { href: `/search?q=${encodeURIComponent(q)}` }, label || q);
   const authors = (b.authors || '').split(/\s*;\s*/).filter(Boolean);
   const actions = el('div', { class: 'bk-actions' });
@@ -71,7 +109,7 @@ function bookCard(b, { modal = false } = {}) {
       `Download ${f.format.toUpperCase()}`, el('small', {}, fmtSize(f.size))));
     if (f.format === 'pdf') actions.append(el('a', { class: 'btn-pub', href: `/files/${f.id}/read`, target: '_blank', rel: 'noopener' }, 'Read PDF in browser'));
   });
-  for (const l of b.links || []) actions.append(el('a', { class: `btn-pub ${l.kind}`, href: l.url, target: '_blank', rel: 'noopener' }, `${l.kind === 'link' ? '' : '▶ '}${l.label}`));
+  for (const l of b.links || []) actions.append(el('a', { class: `btn-pub ${l.kind}${l.kind === 'drive' && !files.length ? ' primary' : ''}`, href: l.url, target: '_blank', rel: 'noopener' }, `${['abs', 'plex', 'audible'].includes(l.kind) ? '▶ ' : ''}${l.label}${l.kind.startsWith('drive') ? ' ↗' : ''}`));
 
   const where = b.location ? el('div', { class: 'bk-where' }, '📍 On the shelf at home: ',
     el('strong', {}, [b.room, `Shelf ${b.location}`].filter(Boolean).join(' · ')),
@@ -100,6 +138,7 @@ function bookCard(b, { modal = false } = {}) {
       facts.length ? el('dl', { class: 'bk-facts' }, ...facts.flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, String(v))])) : null,
       b.tags?.length ? el('div', { class: 'bk-tags' }, ...b.tags.map(t => searchLink(t))) : null,
       b.shelves?.length ? el('p', { class: 'bk-shelves' }, 'On shelves: ', ...b.shelves.flatMap((s, i) => [i ? ', ' : '', el('a', { href: `/shelf/${s.slug}` }, s.name)])) : null,
+      contentsList(b, focus),
     ));
   return card;
 }
@@ -114,7 +153,7 @@ function navFor(id) {
   return { prev: i > 0 ? bookOrder[i - 1] : null, next: i < bookOrder.length - 1 ? bookOrder[i + 1] : null, pos: i + 1, total: bookOrder.length };
 }
 
-async function openBook(id, push = true) {
+export async function openBook(id, push = true, focus = null) {
   try {
     const res = await fetch(`/api/books/${id}`);
     if (!res.ok) throw new Error();
@@ -123,7 +162,7 @@ async function openBook(id, push = true) {
     if (modalEl) { modalEl.remove(); modalEl = null; }
     if (!wasOpen) returnFocus = document.activeElement;
     const nav = navFor(id);
-    const card = bookCard(b, { modal: true });
+    const card = bookCard(b, { modal: true, focus });
     if (nav) {
       const go = to => () => { if (to) openBook(to, 'replace'); };
       card.append(el('div', { class: 'bk-nav' },
@@ -249,23 +288,25 @@ function homePage() {
   stats.replaceChildren(...parts.map(p => el('span', {}, p)));
   const hall = document.getElementById('hall');
   if (!shelves.length) hall.append(el('p', { class: 'hall-empty' }, 'No shelves yet. Sign in to the admin area to build your first bookcase.'));
-  const groups = [
-    ['physical', 'At home', 'The real bookcases around the house'],
-    ['digital', 'Digital library', 'E-books, PDFs and audiobooks'],
-    ['any', 'Other shelves', null],
-  ];
-  for (const [key, title, sub] of groups) {
-    const list = shelves.filter(s => (s.shelf.collection || 'any') === key);
-    if (!list.length) continue;
-    const grid = el('section', { class: 'hall', 'aria-label': title });
-    for (const s of list) {
+  // Shelves with a section name (e.g. "Woodworking") get their own heading; the rest group by collection.
+  const groups = [];
+  for (const sh of shelves) if (sh.shelf.section && !groups.some(g => g.section === sh.shelf.section)) groups.push({ section: sh.shelf.section, title: sh.shelf.section, list: shelves.filter(x => x.shelf.section === sh.shelf.section) });
+  const rest = shelves.filter(x => !x.shelf.section);
+  for (const [key, title, sub] of [['physical', 'At home', 'The real bookcases around the house'], ['digital', 'Digital library', 'E-books, PDFs, audiobooks and Drive files'], ['any', 'Other shelves', null]]) {
+    const list = rest.filter(x => (x.shelf.collection || 'any') === key);
+    if (list.length) groups.push({ title, sub, list });
+  }
+  for (const g of groups) {
+    const grid = el('section', { class: 'hall', 'aria-label': g.title });
+    for (const s of g.list) {
       const bc = bookcase({ shelf: s.shelf, theme: s.theme, items: s.items, rowH: 150 });
       grid.append(el('a', { class: 'hall-card', href: `/shelf/${s.shelf.slug}`, 'aria-label': `${s.shelf.name}, ${s.total} books` }, bc.root,
-        el('div', { class: 'hall-meta' }, el('span', {}, `${s.total} book${s.total === 1 ? '' : 's'}`), el('span', {}, 'Browse →'))));
+        el('div', { class: 'hall-meta' }, el('span', {}, `${s.total} item${s.total === 1 ? '' : 's'}`), el('span', {}, 'Browse →'))));
     }
-    const showHeads = shelves.some(s => (s.shelf.collection || 'any') !== key);
-    hall.append(el('div', { class: 'hall-group' }, showHeads ? el('h2', { class: 'section-title' }, title) : null, showHeads && sub ? el('p', { class: 'hall-sub' }, sub) : null, grid));
+    const showHeads = groups.length > 1;
+    hall.append(el('div', { class: 'hall-group' }, showHeads ? el('h2', { class: 'section-title' }, g.title) : null, showHeads && g.sub ? el('p', { class: 'hall-sub' }, g.sub) : null, grid));
   }
+  if (data.facets?.topics) hall.before(finderStrip());
   if (recent?.length) {
     const sec = document.getElementById('recent');
     const items = recent.map(b => ({ id: `r${b.id}`, kind: 'book', display: 'cover', book: b }));
@@ -276,10 +317,98 @@ function homePage() {
   }
 }
 
+/* ───────────── Contents search & Surprise me ───────────── */
+const KIND_LABEL = { book: 'Books & guides', magazine: 'Magazines', manual: 'Manuals', poster: 'Posters & charts', plan: 'Plans', cnc: 'CNC files', other: 'Other' };
+function filterControls(f = {}, facets = data.facets || {}) {
+  const skill = el('select', { name: 'skill', 'aria-label': 'Skill level' }, el('option', { value: '' }, 'Any skill level'), ...['Beginner', 'Intermediate', 'Advanced'].map(v => el('option', { value: v, selected: f.skill === v }, v)));
+  const kind = el('select', { name: 'kind', 'aria-label': 'Kind of publication' }, el('option', { value: '' }, 'Everything'), ...(facets.kinds || []).map(k => el('option', { value: k.kind, selected: f.kind === k.kind }, `${KIND_LABEL[k.kind] || k.kind} (${k.n})`)));
+  const cols = el('input', { type: 'checkbox', name: 'cols', value: '1', checked: f.hideColumns === false });
+  return { skill, kind, cols };
+}
+function finderStrip() {
+  const c = filterControls();
+  const q = el('input', { type: 'search', name: 'q', placeholder: 'Search titles and contents — e.g. “blanket chest” dovetail', 'aria-label': 'Search titles and contents' });
+  return el('form', { class: 'finder', action: '/search', method: 'get' },
+    q, c.skill, c.kind,
+    el('button', { class: 'btn-find', type: 'submit' }, 'Search'),
+    el('button', { class: 'btn-find alt', type: 'button', onclick: () => showSurprise({ skill: c.skill.value, kind: c.kind.value }) }, '🎲 Surprise me'),
+    el('p', { class: 'finder-note' }, `${data.facets.topics.toLocaleString()} catalogued articles and projects${data.facets.projects ? `, ${data.facets.projects.toLocaleString()} of them projects` : ''}.`));
+}
+
+async function showSurprise(f) {
+  const r = await (await fetch(`/api/surprise?${new URLSearchParams({ skill: f.skill || '', kind: f.kind || '' })}`)).json();
+  closeModal(false);
+  const body = r.count ? el('div', { class: 'bk-body' },
+    el('p', { class: 'eyebrow' }, 'Try this project'),
+    el('h2', {}, r.topic.topic),
+    el('p', { class: 'bk-sub' }, 'in ', el('a', { href: `/book/${r.book.id}`, onclick: e => { e.preventDefault(); openBook(r.book.id, true, r.topic.id); } }, r.book.title)),
+    el('div', { class: 'plan-facts' }, skillBadge(r.topic) || el('span', { class: 'skill' }, 'Skill not estimated'), pageRef(r.topic) ? el('span', { class: 'pg' }, pageRef(r.topic)) : null),
+    r.topic.estimated && r.topic.skill ? el('p', { class: 'fine' }, '* The skill level is a guess from the title. Look the plan over before you start.') : null,
+    el('div', { class: 'bk-actions' },
+      ...(r.book.links || []).filter(l => l.kind === 'drive').map(l => el('a', { class: 'btn-pub primary', href: l.url, target: '_blank', rel: 'noopener' }, 'Open in Google Drive ↗')),
+      el('button', { class: 'btn-pub', type: 'button', onclick: () => showSurprise(f) }, 'Another one'),
+      el('button', { class: 'btn-pub', type: 'button', onclick: () => openBook(r.book.id, true, r.topic.id) }, 'See the whole contents')),
+    el('p', { class: 'fine' }, `Picked at random from ${r.count.toLocaleString()} matching projects.`))
+    : el('div', { class: 'bk-body' }, el('h2', {}, 'Nothing matches'), el('p', {}, 'No projects match those filters. Try another skill level or “Everything”.'));
+  const card = el('article', { class: 'book-card plan-card', role: 'dialog', 'aria-modal': 'true' },
+    el('button', { class: 'bk-close', type: 'button', 'aria-label': 'Close', onclick: () => closeModal(false) }, '×'),
+    r.count ? el('div', { class: 'bk-cover' }, r.book.cover ? el('img', { src: r.book.cover, alt: '' }) : generatedCover(r.book)) : null, body);
+  modalEl = el('div', { class: 'modal-backdrop', onclick: e => { if (e.target === modalEl) closeModal(false); } }, card);
+  document.body.append(modalEl);
+  document.body.style.overflow = 'hidden';
+}
+
+function highlight(text, q) {
+  const terms = String(q || '').replace(/"/g, ' ').toLowerCase().split(/\s+/).filter(w => w.length > 1);
+  if (!terms.length) return text;
+  const re = new RegExp(`(${terms.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'ig');
+  const out = []; let last = 0;
+  String(text).replace(re, (m, _g, off) => { out.push(text.slice(last, off), el('mark', {}, m)); last = off + m.length; return m; });
+  out.push(String(text).slice(last));
+  return out;
+}
+
+function searchPage() {
+  const host = document.getElementById('search-root');
+  const { q, filters: f, results: res } = data;
+  const c = filterControls(f);
+  const qIn = el('input', { type: 'search', name: 'q', value: q || '', placeholder: 'Search titles and contents', 'aria-label': 'Search' });
+  const form = el('form', { class: 'finder', action: '/search', method: 'get' }, qIn,
+    data.facets.topics ? c.skill : null, c.kind,
+    data.facets.topics ? el('label', { class: 'finder-cols' }, c.cols, ' include regular columns') : null,
+    el('button', { class: 'btn-find', type: 'submit' }, 'Search'),
+    data.facets.projects ? el('button', { class: 'btn-find alt', type: 'button', onclick: () => showSurprise({ skill: c.skill.value, kind: c.kind.value }) }, '🎲 Surprise me') : null);
+  for (const s of [c.skill, c.kind, c.cols]) s.addEventListener('change', () => form.requestSubmit());
+  const order = [];
+  const list = el('ol', { class: 'res-list' }, ...res.groups.map(g => {
+    const b = g.book; order.push(b.id);
+    const drive = (b.links || []).find(l => l.kind === 'drive');
+    const open = (e, topic) => { e.preventDefault(); openBook(b.id, true, topic); };
+    return el('li', { class: 'res-group' },
+      el('a', { class: 'res-thumb', href: `/book/${b.id}`, onclick: e => open(e, null), 'aria-label': b.title }, b.cover ? el('img', { src: b.cover, alt: '', loading: 'lazy' }) : generatedCover(b)),
+      el('div', { class: 'res-body' },
+        el('h3', {}, el('a', { href: `/book/${b.id}`, onclick: e => open(e, null) }, highlight(b.title, q))),
+        el('p', { class: 'res-meta' }, [KIND_LABEL[b.kind] || b.binding, b.authors, b.pages ? `${b.pages} pages` : '', b.location ? `shelf ${b.location}` : ''].filter(Boolean).join(' · '),
+          drive ? el('span', {}, ' · ', el('a', { href: drive.url, target: '_blank', rel: 'noopener' }, 'Open in Drive ↗')) : null),
+        el('ul', { class: 'res-entries' },
+          ...g.topics.map(t => el('li', {}, el('a', { href: `/book/${b.id}`, onclick: e => open(e, t.id) }, highlight(t.topic, q)), ' ', el('span', { class: 'pg' }, pageRef(t)), ' ', skillBadge(t))),
+          g.topicCount > g.topics.length ? el('li', { class: 'more-note' }, el('a', { href: `/book/${b.id}`, onclick: e => open(e, null) }, `+ ${g.topicCount - g.topics.length} more in this publication`)) : null,
+          !g.topicCount && g.titleMatch ? el('li', { class: 'more-note' }, 'Title match') : null)));
+  }));
+  setBookOrder(order);
+  const any = q || f.skill || f.kind;
+  host.append(form,
+    any ? el('h2', { class: 'res-head' }, res.total ? `${res.total} result${res.total === 1 ? '' : 's'}${res.topicTotal ? ` · ${res.topicTotal} matching entr${res.topicTotal === 1 ? 'y' : 'ies'}` : ''}${res.total > res.groups.length ? ` (showing the best ${res.groups.length})` : ''}` : 'Nothing found') : null,
+    list,
+    any && !res.total ? el('p', { class: 'res-tip' }, 'Try a shorter word, a different spelling, or clear the filters. Contents are only as complete as the catalogue, so something mentioned only inside an article will not show up.') : null,
+    data.facets.topics ? el('p', { class: 'fine' }, SKILL_NOTE) : null);
+}
+
 function bookPage() {
   document.getElementById('book-root').append(bookCard(data.book));
 }
 
-if (data.page === 'shelf' || data.page === 'search') shelfPage();
+if (data.page === 'shelf') shelfPage();
+else if (data.page === 'search') searchPage();
 else if (data.page === 'home') homePage();
 else if (data.page === 'book') bookPage();

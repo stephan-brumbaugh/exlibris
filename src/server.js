@@ -10,6 +10,7 @@ import { publicPage } from './views.js';
 import { startJob } from './jobs.js';
 import { scanLibrary } from './ingest.js';
 import { queueAutoEnrich } from './auto.js';
+import { listSources, syncSource, fetchDriveCovers } from './sources.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -46,4 +47,15 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   else setTimeout(() => queueAutoEnrich('startup'), 5000);
   if (config.scanIntervalMinutes > 0) setInterval(() => scanThenEnrich('Scheduled library scan'), config.scanIntervalMinutes * 60e3);
   setInterval(() => queueAutoEnrich('scheduled'), 6 * 3600e3);
+  // Google Drive folders: re-read every hour (new files, renames, removals), then fetch any missing covers.
+  const syncDrive = () => startJob('drive-sync', 'Scheduled Google Drive sync', async j => {
+    const out = {};
+    for (const s of listSources().filter(x => x.auto_sync)) {
+      try { const r = await syncSource(s.id, j); out[s.name] = `${r.added} new, ${r.missing} missing`; } catch (e) { out[s.name] = `error: ${e.message}`; }
+    }
+    await fetchDriveCovers(j, {});
+    return out;
+  });
+  setTimeout(syncDrive, 60e3);
+  setInterval(syncDrive, 3600e3);
 }

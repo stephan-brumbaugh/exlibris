@@ -35,8 +35,9 @@ export function uniqueSlug(name, exceptId = null) {
 export function createShelf(data) {
   const db = getDb();
   const pos = (db.prepare('SELECT MAX(position) AS m FROM shelves').get().m ?? -1) + 1;
-  const info = db.prepare(`INSERT INTO shelves (slug, name, description, kind, rules, sort, display, theme, position, is_public, generated_by, collection)
-    VALUES (@slug, @name, @description, @kind, @rules, @sort, @display, @theme, @position, @is_public, @generated_by, @collection)`).run({
+  const info = db.prepare(`INSERT INTO shelves (slug, name, description, kind, rules, sort, display, theme, position, is_public, generated_by, collection, section)
+    VALUES (@slug, @name, @description, @kind, @rules, @sort, @display, @theme, @position, @is_public, @generated_by, @collection, @section)`).run({
+    section: data.section ? String(data.section).trim().slice(0, 60) : null,
     collection: COLLECTIONS.includes(data.collection) ? data.collection : 'any',
     slug: data.slug || uniqueSlug(data.name || 'Shelf'),
     name: data.name || 'New shelf',
@@ -66,10 +67,11 @@ export function updateShelf(id, data) {
     theme: JSON.stringify(data.theme ?? cur.theme),
     is_public: data.is_public === undefined ? (cur.is_public ? 1 : 0) : (data.is_public ? 1 : 0),
     collection: COLLECTIONS.includes(data.collection) ? data.collection : cur.collection,
+    section: data.section !== undefined ? (String(data.section || '').trim().slice(0, 60) || null) : cur.section,
     slug: data.slug ? uniqueSlug(data.slug, id) : cur.slug,
   };
   getDb().prepare(`UPDATE shelves SET name=@name, description=@description, kind=@kind, rules=@rules, sort=@sort,
-    display=@display, theme=@theme, is_public=@is_public, slug=@slug, collection=@collection, updated_at=datetime('now') WHERE id=@id`).run({ ...next, id });
+    display=@display, theme=@theme, is_public=@is_public, slug=@slug, collection=@collection, section=@section, updated_at=datetime('now') WHERE id=@id`).run({ ...next, id });
 }
 
 export function deleteShelf(id) { getDb().prepare('DELETE FROM shelves WHERE id = ?').run(id); }

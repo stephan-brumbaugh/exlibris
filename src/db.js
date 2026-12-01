@@ -152,6 +152,56 @@ const MIGRATIONS = [
   ALTER TABLE shelf_items ADD COLUMN width INTEGER;
   ALTER TABLE shelf_items ADD COLUMN raise INTEGER;
   `,
+  // 5 — Google Drive folders as sources, contents/topics with full-text search, home-page sections
+  `
+  CREATE TABLE sources (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    folder_id TEXT NOT NULL UNIQUE,     -- Google Drive folder id
+    root_name TEXT,                     -- the folder's own name (first part of every item's folder path)
+    types TEXT,                         -- comma list of file extensions to include; empty = all
+    sheet_id TEXT,                      -- optional catalogue Google Sheet (Files + Topics tabs)
+    header_row INTEGER NOT NULL DEFAULT 5,
+    collection TEXT NOT NULL DEFAULT 'digital',
+    auto_sync INTEGER NOT NULL DEFAULT 1,
+    last_sync TEXT,
+    last_result TEXT,
+    error TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  ALTER TABLE books ADD COLUMN drive_id TEXT;
+  ALTER TABLE books ADD COLUMN drive_name TEXT;
+  ALTER TABLE books ADD COLUMN drive_folder TEXT;
+  ALTER TABLE books ADD COLUMN drive_mime TEXT;
+  ALTER TABLE books ADD COLUMN drive_size INTEGER;
+  ALTER TABLE books ADD COLUMN drive_modified TEXT;
+  ALTER TABLE books ADD COLUMN drive_thumb TEXT;
+  ALTER TABLE books ADD COLUMN drive_missing INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE books ADD COLUMN source_id INTEGER REFERENCES sources(id) ON DELETE SET NULL;
+  ALTER TABLE books ADD COLUMN kind TEXT;
+  ALTER TABLE books ADD COLUMN catalogue_status TEXT;
+  ALTER TABLE books ADD COLUMN cover_tried_at TEXT;
+  CREATE UNIQUE INDEX books_drive_id ON books(drive_id) WHERE drive_id IS NOT NULL;
+  CREATE INDEX books_drive_folder ON books(source_id, drive_folder);
+
+  CREATE TABLE book_topics (
+    id INTEGER PRIMARY KEY,
+    book_id INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL DEFAULT 0,
+    topic TEXT NOT NULL,
+    printed_page TEXT,
+    pdf_page TEXT,
+    contents_pdf_page TEXT,
+    origin TEXT,
+    kind TEXT,                          -- project | technique | column | other
+    skill TEXT,                         -- Beginner | Intermediate | Advanced | ''
+    skill_estimated INTEGER NOT NULL DEFAULT 1
+  );
+  CREATE INDEX book_topics_book ON book_topics(book_id, position);
+  CREATE VIRTUAL TABLE topics_fts USING fts5(topic, content='book_topics', content_rowid='id', tokenize='porter unicode61');
+
+  ALTER TABLE shelves ADD COLUMN section TEXT;
+  `,
 ];
 
 export function openDb(file = config.dbFile) {

@@ -4,9 +4,11 @@ import { sortTitle, authorSort, clothColor, readableTextOn, hashString, matchKey
 export const BOOK_FIELDS = ['title', 'subtitle', 'authors', 'series', 'series_index', 'description', 'publisher', 'published',
   'isbn', 'language', 'pages', 'tags', 'binding', 'room', 'location', 'location_position', 'cover', 'cover_color',
   'spine_color', 'spine_text_color', 'spine_image', 'abs_url', 'abs_id', 'plex_url', 'plex_key', 'audible_url',
-  'other_links', 'notes', 'hidden', 'source', 'source_key', 'meta_checked_at', 'pages_source'];
+  'other_links', 'notes', 'hidden', 'source', 'source_key', 'meta_checked_at', 'pages_source',
+  'drive_id', 'drive_name', 'drive_folder', 'drive_mime', 'drive_size', 'drive_modified', 'drive_thumb', 'drive_missing', 'source_id', 'kind',
+  'catalogue_status', 'cover_tried_at'];
 
-const NUMERIC = new Set(['series_index', 'pages', 'location_position', 'spine_image', 'hidden']);
+const NUMERIC = new Set(['series_index', 'pages', 'location_position', 'spine_image', 'hidden', 'drive_size', 'drive_missing', 'source_id']);
 
 function clean(field, v) {
   if (v === undefined) return undefined;
@@ -54,7 +56,9 @@ export function bookFiles(id) {
 export function thicknessInches(b) {
   const binding = (b.binding || '').toLowerCase();
   const hard = binding.startsWith('hard');
-  if (b.pages > 0) return Math.round((b.pages * 0.0028 + (hard ? 0.25 : 0.06)) * 100) / 100;
+  // Magazines and posters are thin; keep them wide enough to read on the shelf.
+  if (b.pages > 0) return Math.max(binding === 'magazine' ? 0.55 : 0.4, Math.round((b.pages * 0.0028 + (hard ? 0.25 : 0.06)) * 100) / 100);
+  if (binding === 'magazine') return 0.55 + ((hashString(`${b.id}`) % 100) / 100) * 0.3;
   const r = (hashString(`${b.id}:${b.title}`) % 1000) / 1000;
   if (hard) return 1.0 + r * 0.6;
   if (binding.startsWith('paper')) return 0.65 + r * 0.5;
@@ -78,7 +82,8 @@ export function spineGeometry(b) {
   else if (binding.startsWith('hard')) height = 0.82 + r2 * 0.14;
   else if (binding.startsWith('paper')) height = 0.68 + r2 * 0.12;
   else height = 0.74 + r2 * 0.18;
-  return { w, h: Math.round(height * 1000) / 1000, style: binding.startsWith('hard') ? 'hard' : binding.startsWith('paper') ? 'paper' : 'plain', v: set % 4 };
+  const style = binding.startsWith('hard') ? 'hard' : (binding.startsWith('paper') || binding === 'magazine') ? 'paper' : 'plain';
+  return { w, h: Math.round(height * 1000) / 1000, style, v: set % 4 };
 }
 
 // Series colours chosen in the admin, cached until changed.
@@ -107,8 +112,15 @@ export function spineColors(b) {
   return { color, text: text || readableTextOn(color) };
 }
 
+export const driveViewUrl = id => `https://drive.google.com/file/d/${encodeURIComponent(id)}/view`;
+export const driveDownloadUrl = id => `https://drive.google.com/uc?export=download&id=${encodeURIComponent(id)}`;
+
 function linksFor(b) {
   const out = [];
+  if (b.drive_id && !b.drive_missing) {
+    out.push({ kind: 'drive', label: 'Open in Google Drive', url: driveViewUrl(b.drive_id), download: false });
+    out.push({ kind: 'drive-dl', label: 'Download from Google Drive', url: driveDownloadUrl(b.drive_id), download: true });
+  }
   if (b.abs_url) out.push({ kind: 'abs', label: 'Listen on Audiobookshelf', url: b.abs_url });
   if (b.plex_url) out.push({ kind: 'plex', label: 'Listen on Plex', url: b.plex_url });
   if (b.audible_url) out.push({ kind: 'audible', label: 'Listen on Audible', url: b.audible_url });
@@ -128,6 +140,7 @@ export function publicBook(b, files) {
     spine: { ...spineGeometry(b), ...sc, image: b.spine_image ? `/media/${b.spine_image}` : null },
     files: (files || []).filter(f => !f.missing).map(f => ({ id: f.id, format: f.format, size: f.size })),
     links: linksFor(b),
+    kind: b.kind || null, drive: !!b.drive_id, drive_folder: b.drive_folder || null,
   };
 }
 
@@ -144,7 +157,7 @@ export function withFiles(books) {
 /** A book you own in print: it has a place at home, or a print binding. */
 export const PHYSICAL_SQL = "(COALESCE(books.location,'') <> '' OR books.binding IN ('Hardback','Paperback','Other'))";
 /** A book you own digitally: a file to download, or somewhere to listen to it. */
-export const DIGITAL_SQL = "(EXISTS (SELECT 1 FROM book_files f WHERE f.book_id = books.id AND f.missing = 0) OR COALESCE(books.abs_url,'') <> '' OR COALESCE(books.plex_url,'') <> '' OR COALESCE(books.audible_url,'') <> '')";
+export const DIGITAL_SQL = "(EXISTS (SELECT 1 FROM book_files f WHERE f.book_id = books.id AND f.missing = 0) OR COALESCE(books.abs_url,'') <> '' OR COALESCE(books.plex_url,'') <> '' OR COALESCE(books.audible_url,'') <> '' OR (books.drive_id IS NOT NULL AND books.drive_missing = 0))";
 
 export const SORTS = {
   author: "CASE WHEN COALESCE(author_sort,'') = '' THEN 1 ELSE 0 END, author_sort, series, series_index, sort_title",
@@ -171,6 +184,12 @@ export function queryBooks(rules = {}, { sort = 'author', includeHidden = false,
   if (rules.series) { where.push('series LIKE @series'); args.series = `%${rules.series}%`; }
   if (rules.seriesExact) { where.push('series = @seriesExact COLLATE NOCASE'); args.seriesExact = String(rules.seriesExact).trim(); }
   if (rules.inSeries) where.push("COALESCE(series, '') <> ''");
+  if (rules.driveFolder) {
+    where.push("(drive_folder = @dfolder OR drive_folder LIKE @dprefix ESCAPE '\\')");
+    args.dfolder = String(rules.driveFolder); args.dprefix = `${String(rules.driveFolder).replace(/[\\%_]/g, m => '\\' + m)}/%`;
+  }
+  if (rules.source) { where.push('source_id = @srcid'); args.srcid = Number(rules.source); }
+  if (rules.kind) { where.push('kind = @bkind'); args.bkind = String(rules.kind); }
   if (Number(rules.minSeries) > 1) {
     where.push("(SELECT COUNT(*) FROM books s2 WHERE s2.series = books.series COLLATE NOCASE AND s2.hidden = 0) >= @minSeries");
     args.minSeries = Number(rules.minSeries);

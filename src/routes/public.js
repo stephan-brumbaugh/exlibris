@@ -9,6 +9,7 @@ import { publicPage } from '../views.js';
 import { resolveTheme } from '../../public/js/themes.js';
 import { escapeHtml as h, safeFilename } from '../util.js';
 import { isAuthed } from '../auth.js';
+import { searchAll, surprise, bookTopics, searchFacets } from '../search.js';
 
 export const publicRouter = express.Router();
 
@@ -36,7 +37,7 @@ function shelfPayload(shelf, { previewLimit = null } = {}) {
     items = items.slice(0, previewLimit).filter(i => i.kind !== 'break');
   }
   return {
-    shelf: { id: shelf.id, slug: shelf.slug, name: shelf.name, description: shelf.description, display: shelf.display, kind: shelf.kind, collection: shelf.collection },
+    shelf: { id: shelf.id, slug: shelf.slug, name: shelf.name, description: shelf.description, display: shelf.display, kind: shelf.kind, collection: shelf.collection, section: shelf.section || null },
     theme: resolveTheme(siteSettings().theme || {}, shelf.theme || {}),
     items, total,
   };
@@ -57,7 +58,7 @@ publicRouter.get('/', (req, res) => {
       <p class="stats" id="stats"></p></section>
       <div id="hall"></div>
       <section id="recent" class="recent" aria-label="Recently added"></section>`,
-    data: { page: 'home', shelves, counts, recent, theme: resolveTheme(site.theme || {}, {}) },
+    data: { page: 'home', shelves, counts, recent, theme: resolveTheme(site.theme || {}, {}), facets: searchFacets() },
   }));
 });
 
@@ -74,21 +75,29 @@ publicRouter.get('/shelf/:slug', (req, res, next) => {
 
 publicRouter.get('/search', (req, res) => {
   const q = String(req.query.q || '').trim().slice(0, 200);
-  const books = q ? withFiles(queryBooks({ q }, { sort: 'author' })) : [];
-  const theme = resolveTheme(siteSettings().theme || {}, {});
+  const f = { skill: String(req.query.skill || ''), kind: String(req.query.kind || ''), hideColumns: req.query.cols !== '1' };
+  const results = q || f.skill || f.kind ? searchAll(q, f) : { groups: [], total: 0, topicTotal: 0 };
   res.send(publicPage({
-    title: q ? `“${q}”` : 'Search', theme, bodyClass: 'shelf-page',
-    body: `<div class="shelf-tools" id="tools"></div><div id="bookcase"></div>`,
-    data: { page: 'search', q, theme, shelf: { name: q ? `Search: ${q}` : 'Search', display: 'spine', description: `${books.length} book${books.length === 1 ? '' : 's'} found` },
-      items: books.map(b => ({ id: `b-${b.id}`, kind: 'book', display: 'inherit', book: b })) },
+    title: q ? `“${q}”` : 'Search', bodyClass: 'search-page',
+    body: '<section id="search-root" class="search-root"></section>',
+    data: { page: 'search', q, filters: f, results, facets: searchFacets(), canDownload: canDownload(req) },
   }));
+});
+
+publicRouter.get('/api/surprise', (req, res) => {
+  const r = surprise({ skill: String(req.query.skill || ''), kind: String(req.query.kind || '') });
+  if (r.book && !canDownload(req)) r.book.links = r.book.links.filter(l => !String(l.kind).startsWith('drive'));
+  res.json(r);
 });
 
 function bookPayload(id, req) {
   const b = getBook(Number(id));
   if (!b || (b.hidden && !isAuthed(req))) return null;
-  const book = { ...publicBook(b, bookFiles(b.id)), shelves: shelvesForBook(b.id) };
-  if (!canDownload(req) && book.files.length) { book.digitalCount = book.files.length; book.files = []; book.downloadsOff = true; }
+  const book = { ...publicBook(b, bookFiles(b.id)), shelves: shelvesForBook(b.id), topics: bookTopics(b.id) };
+  if (!canDownload(req) && (book.files.length || book.drive)) {
+    book.digitalCount = book.files.length || 1; book.files = []; book.downloadsOff = true;
+    book.links = book.links.filter(l => !String(l.kind).startsWith('drive'));
+  }
   return book;
 }
 
@@ -114,7 +123,8 @@ publicRouter.get('/api/shelves/:slug', (req, res) => {
 
 publicRouter.get('/api/search', (req, res) => {
   const q = String(req.query.q || '').trim().slice(0, 200);
-  res.json(q ? withFiles(queryBooks({ q }, { sort: 'author', limit: 60 })) : []);
+  const f = { skill: String(req.query.skill || ''), kind: String(req.query.kind || ''), hideColumns: req.query.cols !== '1' };
+  res.json(q || f.skill || f.kind ? searchAll(q, f, { limit: Math.min(200, Number(req.query.limit) || 60) }) : { groups: [], total: 0, topicTotal: 0 });
 });
 
 // Book files — addressed by id only, never by path.

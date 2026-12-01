@@ -458,6 +458,9 @@ function settingsTab() {
       el('label', {}, 'Name', name), el('label', {}, 'Description (shown under the name plate)', desc),
       el('label', {}, 'Web address', el('div', { class: 'row small' }, '/shelf/', slug)),
       el('label', { class: 'inline' }, pub, 'Visible on the public site'),
+      el('label', {}, 'Home page section (shelves with the same section are grouped under one heading)', el('input', { value: shelf.section || '', placeholder: 'e.g. Woodworking', oninput: debounce(e => patchShelf({ section: e.target.value }, { redraw: false }), 500) })),
+      shelf.rules?.feed ? el('div', { class: 'small' }, '📁 New files in the Google Drive folder ', el('code', {}, shelf.rules.feed.folder), ' are added to the end of this bookcase automatically. ',
+        el('button', { class: 'linkish', onclick: guard(async () => { if (!confirm('Stop adding new files from that folder here?')) return; const r = { ...shelf.rules }; delete r.feed; await api('PATCH', `/shelves/${shelfId}`, { rules: r }); shelf.rules = r; drawInspector(); }) }, 'Stop')) : null,
       el('label', {}, 'This bookcase holds', el('select', { onchange: guard(async e => { await api('PATCH', `/shelves/${shelfId}`, { collection: e.target.value }); const r = await api('GET', `/shelves/${shelfId}`); shelf = r.shelf; items = r.items.map(toLocal); drawStage(); drawInspector(); toast('Saved'); }) },
         ...[['physical', 'Books at home (print copies only)'], ['digital', 'Digital library (e-books & audiobooks only)'], ['any', 'Anything']].map(([v, l]) => el('option', { value: v, selected: (shelf.collection || 'any') === v }, l)))),
       el('div', { class: 'row' }, el('a', { class: 'btn small', href: `/shelf/${shelf.slug}`, target: '_blank' }, 'View on site ↗'))));
@@ -477,7 +480,8 @@ function settingsTab() {
     const sel = (k, label, opts) => el('label', {}, label, el('select', { onchange: async e => { r[k] = e.target.value || undefined; await refreshSmart(r); } }, ...opts.map(([v, l]) => el('option', { value: v, selected: (r[k] || '') === v }, l))));
     panel.append(el('div', { class: 'panel stack' }, el('h2', {}, 'Rules'), el('p', { class: 'small muted' }, 'Books matching all of these appear automatically.'),
       rule('q', 'Text anywhere', 'e.g. dragon'), rule('author', 'Author contains', 'e.g. Pratchett'), rule('series', 'Series contains', 'e.g. Discworld'),
-      rule('tag', 'Has tag', 'e.g. Science Fiction'), rule('location', 'Home shelf code starts with', 'e.g. B'), rule('room', 'Room is', 'e.g. Bedroom Right'),
+      rule('tag', 'Has tag', 'e.g. Science Fiction'),
+      rule('driveFolder', 'Google Drive folder (and its sub-folders)', 'e.g. Woodworking/Magazines'), rule('location', 'Home shelf code starts with', 'e.g. B'), rule('room', 'Room is', 'e.g. Bedroom Right'),
       sel('has', 'Must have', [['', 'Anything'], ['files', 'A digital file'], ['audio', 'An audiobook link'], ['physical', 'A physical copy at home'], ['cover', 'A cover image']]),
       sel('format', 'File format', [['', 'Any'], ['epub', 'EPUB'], ['pdf', 'PDF'], ['mobi', 'MOBI'], ['azw3', 'AZW3'], ['cbz', 'CBZ']]),
       rule('binding', 'Format is (comma list)', 'Hardback, Paperback'),

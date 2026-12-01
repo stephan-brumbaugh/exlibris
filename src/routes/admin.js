@@ -21,6 +21,9 @@ import * as reorg from '../reorg.js';
 import { findCopyPairs, findDuplicatePairs, mergeBooks, ignorePair } from '../copies.js';
 import { importFromServer, importFromBackup } from '../shelfhaven.js';
 import { rebuildCaseShelvesFromDb } from '../importer.js';
+import { publicDriveConfig, saveDriveConfig, walkFolder, parseDriveId, getFile } from '../drive.js';
+import { listSources, addSource, updateSource, removeSource, syncSource, folderTree, createFolderShelf, importCatalogue, fetchDriveCovers, getSource } from '../sources.js';
+import { PRESETS as THEME_PRESETS } from '../../public/js/themes.js';
 import { PRESETS, FONTS } from '../../public/js/themes.js';
 import { safeFilename, token } from '../util.js';
 
@@ -78,6 +81,7 @@ adminRouter.get('/media', page('Decorations', 'media', 'media.js'));
 adminRouter.get('/import', page('Import a spreadsheet', 'import', 'import.js'));
 adminRouter.get('/integrations', page('Audiobook links', 'integrations', 'integrations.js'));
 adminRouter.get('/copies', page('Match print & digital copies', 'copies', 'copies.js'));
+adminRouter.get('/drive', page('Google Drive', 'drive', 'drive.js', undefined, () => ({ presets: Object.fromEntries(Object.entries(THEME_PRESETS).map(([k, v]) => [k, v.label])) })));
 adminRouter.get('/series', page('Series', 'series', 'series.js'));
 adminRouter.get('/reorganise', page('Reorganise your shelves', 'reorg', 'reorganise.js'));
 adminRouter.get('/reorganise/print', (req, res) => res.send(printMoves(req.query.by === 'source' ? 'source' : 'dest')));
@@ -376,6 +380,20 @@ api.post('/media', imageUpload.array('files'), asyncH(async (req, res) => {
   }
   res.json({ results: out });
 }));
+// The six woodshop decorations from the Woodshop Library site, added to Decorations on request.
+api.post('/media/builtin', (req, res) => {
+  const dir = path.join(path.dirname(new URL(import.meta.url).pathname), '../../public/decor');
+  const names = { plant: 'Potted plant', pencils: 'Pencil jar', plane: 'Hand plane', mallet: 'Mallet', square: 'Try square', lamp: 'Desk lamp' };
+  let added = 0;
+  for (const [k, label] of Object.entries(names)) {
+    if (getDb().prepare('SELECT 1 FROM media WHERE original_name = ?').get(`${label}.svg`)) continue;
+    const filename = `${token(10)}.svg`;
+    fs.copyFileSync(path.join(dir, `${k}.svg`), path.join(config.mediaDir, filename));
+    getDb().prepare("INSERT INTO media (filename, original_name, mime) VALUES (?, ?, 'image/svg+xml')").run(filename, `${label}.svg`);
+    added++;
+  }
+  res.json({ added });
+});
 api.delete('/media/:id', (req, res) => {
   const m = getDb().prepare('SELECT * FROM media WHERE id = ?').get(Number(req.params.id));
   if (!m) return res.status(404).json({ error: 'Not found' });
@@ -502,6 +520,53 @@ api.post('/shelves/:id/save-locations', (req, res) => {
   const r = reorg.locationsFromShelf(Number(req.params.id));
   res.json(r);
 });
+
+// Google Drive sources
+const syncJob = (id, label) => startJob(`drive-${id}`, label, async j => {
+  const r = await syncSource(id, j);
+  // Covers for anything new, in the background, after the listing is done.
+  setTimeout(() => startJob('drive-covers', 'Fetch covers from Google Drive', jj => fetchDriveCovers(jj, {})), 500);
+  return r;
+});
+api.get('/drive', (req, res) => res.json({ config: publicDriveConfig(), sources: listSources() }));
+api.put('/drive/config', (req, res) => {
+  try { res.json(saveDriveConfig(req.body || {})); } catch (e) { res.status(400).json({ error: e.message }); }
+});
+api.post('/drive/test', asyncH(async (req, res) => {
+  const id = parseDriveId(req.body?.folder);
+  if (!id) return res.status(400).json({ error: 'Paste a folder link to test with' });
+  try {
+    const f = await getFile(id);
+    const { files, folders } = await walkFolder(id);
+    res.json({ ok: true, name: f.name, files: files.length, folders: folders.length });
+  } catch (e) { res.status(400).json({ error: e.message }); }
+}));
+api.post('/sources', asyncH(async (req, res) => {
+  try {
+    const id = await addSource(req.body || {});
+    res.json({ id, job: syncJob(id, `Read “${getSource(id).name}” from Google Drive`) });
+  } catch (e) { res.status(400).json({ error: e.message }); }
+}));
+api.patch('/sources/:id', (req, res) => { try { updateSource(Number(req.params.id), req.body || {}); res.json({ ok: true }); } catch (e) { res.status(400).json({ error: e.message }); } });
+api.delete('/sources/:id', (req, res) => res.json(removeSource(Number(req.params.id))));
+api.post('/sources/:id/sync', (req, res) => {
+  const s = getSource(req.params.id);
+  if (!s) return res.status(404).json({ error: 'Not found' });
+  res.json({ job: syncJob(s.id, `Read “${s.name}” from Google Drive`) });
+});
+api.get('/sources/:id/folders', (req, res) => res.json(folderTree(Number(req.params.id))));
+api.post('/sources/:id/shelves', (req, res) => {
+  const { folder, name, theme, display, labelEvery, section, sort } = req.body || {};
+  if (!folder) return res.status(400).json({ error: 'Choose a folder' });
+  res.json({ id: createFolderShelf(Number(req.params.id), String(folder), { name, theme, display, labelEvery, section, sort }) });
+});
+api.post('/sources/:id/catalogue', upload.single('file'), asyncH(async (req, res) => {
+  if (!req.file) return res.status(400).json({ error: 'Choose the catalogue .xlsx' });
+  try { res.json(await importCatalogue(Number(req.params.id), fs.readFileSync(req.file.path))); }
+  catch (e) { res.status(400).json({ error: e.message }); }
+  finally { fs.rm(req.file.path, { force: true }, () => {}); }
+}));
+api.post('/drive/covers', (req, res) => res.json({ job: startJob('drive-covers', 'Fetch covers from Google Drive', j => fetchDriveCovers(j, { sourceId: req.body?.sourceId || null, retry: !!req.body?.retry })) }));
 
 // Settings
 api.get('/settings', (req, res) => res.json({ site: siteSettings(), defaults: DEFAULT_SITE, autoMetadata: autoMetadataEnabled() }));
