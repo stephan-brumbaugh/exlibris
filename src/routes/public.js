@@ -10,7 +10,8 @@ import { resolveTheme } from '../../public/js/themes.js';
 import { escapeHtml as h, safeFilename } from '../util.js';
 import { isAuthed } from '../auth.js';
 import { coverStrip } from '../spines.js';
-import { libraryCases, copiesOf } from '../library.js';
+import { copiesOf } from '../library.js';
+import { mainPayload } from '../mainlib.js';
 import { searchAll, surprise, bookTopics, searchFacets } from '../search.js';
 
 export const publicRouter = express.Router();
@@ -47,22 +48,23 @@ function shelfPayload(shelf, { previewLimit = null } = {}) {
 
 publicRouter.get('/', (req, res) => {
   const site = siteSettings();
-  const shelves = listShelves({ publicOnly: true }).map(s => shelfPayload(s, { previewLimit: 28 }));
-  const counts = getDb().prepare(`SELECT COUNT(*) AS books,
-      SUM(EXISTS (SELECT 1 FROM book_files f WHERE f.book_id = b.id AND f.missing = 0)) AS digital,
-      SUM(COALESCE(abs_url,'') <> '' OR COALESCE(plex_url,'') <> '' OR COALESCE(audible_url,'') <> '') AS audio,
-      SUM(COALESCE(location,'') <> '') AS physical FROM books b WHERE hidden = 0`).get();
-  const recent = withFiles(queryBooks({ has: 'cover' }, { sort: 'added', limit: 18 }));
+  const n = Number(site.librarySeriesShelf ?? 4);
+  const main = mainPayload({ seriesShelf: Number.isFinite(n) ? n : 4 });
+  const mainShelfRow = getShelf(main.shelf.id);
+  // Other bookcases (the digital library, Google Drive folders, your own) are linked below the main one.
+  const others = listShelves({ publicOnly: true }).filter(s => !String(s.generated_by || '').startsWith('import:') && s.generated_by !== 'main')
+    .map(s => ({ slug: s.slug, name: s.name, section: s.section || null, collection: s.collection, count: s.book_count }));
   res.send(publicPage({
-    title: '', bodyClass: 'home',
-    body: `<section class="hero"><h1>${h(site.title)}</h1>${site.tagline ? `<p class="tagline">${h(site.tagline)}</p>` : ''}
-      ${site.homeIntro ? `<div class="intro">${h(site.homeIntro).replace(/\n/g, '<br>')}</div>` : ''}
-      <p class="stats" id="stats"></p></section>
-      <div id="hall"></div>
-      <section id="recent" class="recent" aria-label="Recently added"></section>`,
-    data: { page: 'home', shelves, counts, recent, theme: resolveTheme(site.theme || {}, {}), facets: searchFacets() },
+    title: '', bodyClass: 'home main-page',
+    body: `<section class="hero hero-slim"><h1>${h(site.title)}</h1>${site.tagline ? `<p class="tagline">${h(site.tagline)}</p>` : ''}
+      ${site.homeIntro ? `<div class="intro">${h(site.homeIntro).replace(/\n/g, '<br>')}</div>` : ''}</section>
+      <div class="shelf-tools" id="tools"></div><div id="bookcase"></div><section id="others" class="others"></section>`,
+    data: { page: 'main', ...main, theme: resolveTheme(site.theme || {}, mainShelfRow?.theme || {}), others, facets: searchFacets(), authed: isAuthed(req) },
   }));
 });
+
+// The old Library order page is now a sort on the main page.
+publicRouter.get('/library', (req, res) => res.redirect(302, '/?sort=library'));
 
 publicRouter.get('/shelf/:slug', (req, res, next) => {
   const shelf = getShelf(req.params.slug);
@@ -83,19 +85,6 @@ publicRouter.get('/search', (req, res) => {
     title: q ? `“${q}”` : 'Search', bodyClass: 'search-page',
     body: '<section id="search-root" class="search-root"></section>',
     data: { page: 'search', q, filters: f, results, facets: searchFacets(), canDownload: canDownload(req) },
-  }));
-});
-
-// Library order: every book at home, arranged as a library would shelve it (worked out on the fly).
-publicRouter.get('/library', (req, res) => {
-  const site = siteSettings();
-  const n = Number(site.librarySeriesShelf ?? 4);
-  const cases = libraryCases({ seriesShelf: Number.isFinite(n) ? n : 4 });
-  const theme = resolveTheme(site.theme || {}, {});
-  res.send(publicPage({
-    title: 'Library order', bodyClass: 'shelf-page library-page',
-    body: '<div class="shelf-tools" id="tools"></div><div id="library"></div>',
-    data: { page: 'library', theme, cases: cases.map(c => ({ ...c, theme })) },
   }));
 });
 

@@ -75,3 +75,24 @@ test('copies of the same edition collapse; different editions do not', () => {
   assert.equal(item.copies.length, 2);
   assert.deepEqual(item.copies.map(c => c.id).sort(), [id1, id2].sort());
 });
+
+test('the main library starts as shelved at home, keeps your arrangement and adds new books at the end', async () => {
+  const M = await import('../src/mainlib.js');
+  const { items } = M.arranged();
+  const tags = items.filter(i => i.kind === 'label').map(i => i.text);
+  assert.ok(tags.some(t => t.startsWith('D4')), 'a tag per shelf code');
+  const firstBooks = items.filter(i => i.kind === 'book').map(i => i.book_id);
+  // Rearrange: reverse the books, add a gap and a tag.
+  const mine = [{ kind: 'label', text: 'Favourites' }, ...firstBooks.slice().reverse().map(id => ({ kind: 'book', book_id: id, display: 'cover' })), { kind: 'space', width: 60 }];
+  M.saveArrangement(mine);
+  const again = M.arranged().items;
+  assert.equal(again[0].text, 'Favourites');
+  assert.deepEqual(again.filter(i => i.kind === 'book').map(i => i.book_id), firstBooks.slice().reverse());
+  const added = books.createBook({ title: 'Brand New', authors: 'X', location: 'A3', binding: 'Paperback' });
+  const later = M.arranged().items;
+  assert.equal(later.at(-1).book_id, added);
+  assert.match(later.at(-2).text, /New books/);
+  // Library order: each section starts with its name.
+  const lib = M.libraryOrder({});
+  assert.equal(lib[0].kind, 'label');
+});

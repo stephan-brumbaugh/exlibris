@@ -65,6 +65,23 @@ Next, point `LIBRARY_DIRS` (the `/library` volume) at that folder and press **Sc
 
 You can re-import whenever the spreadsheet changes. Books are matched to their earlier rows, so positions update instead of duplicating. If a physical book has the same title and author as an e-book, the two become one entry: it shows where the book sits at home **and** offers the download.
 
+## The main page: one big bookcase
+
+The home page is a single bookcase holding every book you own in print, scrolling down indefinitely.
+
+- **Order:** *As I arranged them* (your own arrangement), *As shelved at home*, *Library order*, *By author*, *By title* or *By series*.
+- **As placed / Spines / Covers** works with every order.
+- **Shelf tags** such as "A3 · Bookcase A" are clipped to the front edge of the shelf, so they never push books along.
+- **✋ Arrange** (when signed in) edits your arrangement right on the page:
+  - Drag books, or select several and drag them together.
+  - Each shelf has handles to select the whole shelf or move it up or down.
+  - The **+** beside any item adds a gap, a decoration (upload pictures or GIFs right there), a shelf end, a tag or an empty shelf.
+  - Click an item to change it: spine, cover or lying flat for books; width for a gap; size and height for a decoration; text for a tag.
+  - **Start over from…** rebuilds the arrangement from any of the orders.
+  - **Save** keeps your changes; **Cancel** throws them away.
+
+  New books join the end of your arrangement until you drag them into place. Other bookcases (digital library, Google Drive folders, your own) are linked under the main one.
+
 ## Home layout and Library order
 
 - **Admin → Home layout** lists every shelf code in the order you walk round the house. Each shelf has a *bookcase* (a piece of furniture), a room and a note.

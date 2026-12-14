@@ -360,3 +360,88 @@ a.item.book.is-flat:hover .spine { filter: brightness(1.08); }
 .item.book .spine, .item.book .cover { position: relative; }
 .copies-badge { position: absolute; right: 2px; bottom: 3px; z-index: 2; font: 700 10px/1 system-ui, sans-serif; padding: 2px 4px; border-radius: 6px; background: #f3dc95; color: #3b2a10; box-shadow: 0 1px 2px rgba(0,0,0,.5); }
 .is-flat .copies-badge { right: auto; left: 3px; bottom: 2px; }
+
+/* ───────────── A more realistic finish ───────────── */
+/* Wood grain (fractal noise stretched along the board), cloth texture on books, thicker lit shelves. */
+.bc { --plank-h: 26px; --grain-h: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1600' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.003125 0.125' numOctaves='3' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.12  0 0 0 0 0.06  0 0 0 0 0.02  1.1 0 0 0 -0.42'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23g%29'/%3E%3C/svg%3E"); --grain-v: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='1600'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.125 0.003125' numOctaves='3' seed='9' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.12  0 0 0 0 0.06  0 0 0 0 0.02  1.1 0 0 0 -0.42'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23g%29'/%3E%3C/svg%3E"); --cloth: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.55 -0.18'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url%28%23n%29'/%3E%3C/svg%3E"); }
+@media (max-width: 640px) { .bc { --plank-h: 26px; } }
+.bc-frame {
+  background:
+    var(--grain-v),
+    linear-gradient(90deg, rgba(0,0,0,.45), rgba(0,0,0,0) 3%, rgba(255,255,255,.07) 6%, rgba(0,0,0,0) 10%, rgba(0,0,0,0) 90%, rgba(255,255,255,.06) 94%, rgba(0,0,0,0) 97%, rgba(0,0,0,.45)),
+    linear-gradient(90deg, var(--wood-dark), var(--wood) 18%, var(--wood-light) 50%, var(--wood) 82%, var(--wood-dark));
+  background-size: 160px 1600px, 100% 100%, 100% 100%;
+  box-shadow: 0 40px 70px -25px rgba(0,0,0,.7), 0 0 0 1px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.08);
+}
+.bc-crown {
+  background:
+    var(--grain-h),
+    linear-gradient(180deg, rgba(255,255,255,.16), rgba(255,255,255,0) 18%, rgba(0,0,0,0) 70%, rgba(0,0,0,.35)),
+    linear-gradient(180deg, var(--wood-light), var(--wood) 45%, var(--wood-dark));
+  background-size: 1600px 160px, 100% 100%, 100% 100%;
+  box-shadow: 0 10px 14px -6px rgba(0,0,0,.7), inset 0 -3px 0 rgba(0,0,0,.25), inset 0 2px 0 rgba(255,255,255,.12);
+}
+.bc-rows, .bc-cozy .bc-rows {
+  background-color: var(--back);
+  background-image:
+    /* the shelf board: a lit top face, a grained front edge, a dark lower lip */
+    linear-gradient(180deg,
+      transparent 0, transparent calc(var(--pt) - 28px),
+      rgba(0,0,0,.22) calc(var(--pt) - 8px), rgba(0,0,0,.5) calc(var(--pt) - 1px),
+      color-mix(in srgb, var(--plank) 55%, white) var(--pt),
+      color-mix(in srgb, var(--plank) 80%, white) calc(var(--pt) + 4px),
+      color-mix(in srgb, var(--plank) 92%, black) calc(var(--pt) + 6px),
+      var(--plank) calc(var(--pt) + 12px),
+      color-mix(in srgb, var(--plank) 72%, black) calc(var(--row-h) - 3px),
+      rgba(0,0,0,.75) var(--row-h)),
+    var(--grain-h),
+    /* light falling into each shelf from the front, darker towards the back corners */
+    radial-gradient(ellipse 70% 120% at 50% 100%, rgba(255,226,180,.14), transparent 70%),
+    linear-gradient(180deg, rgba(0,0,0,.6), rgba(0,0,0,.18) 34px, transparent 60px),
+    linear-gradient(90deg, rgba(0,0,0,.45), transparent 9%, transparent 91%, rgba(0,0,0,.45));
+  background-size: 100% var(--row-h), 1600px 160px, 100% var(--row-h), 100% var(--row-h), 100% 100%;
+  background-repeat: repeat-y, repeat, repeat-y, repeat-y, no-repeat;
+  box-shadow: inset 16px 0 22px -10px rgba(0,0,0,.7), inset -16px 0 22px -10px rgba(0,0,0,.7);
+}
+.bc-cozy .bc-rows {
+  background-image:
+    linear-gradient(180deg,
+      transparent 0, transparent calc(var(--pt) - 28px),
+      rgba(0,0,0,.2) calc(var(--pt) - 8px), rgba(0,0,0,.45) calc(var(--pt) - 1px),
+      color-mix(in srgb, var(--plank) 55%, white) var(--pt),
+      color-mix(in srgb, var(--plank) 80%, white) calc(var(--pt) + 4px),
+      color-mix(in srgb, var(--plank) 92%, black) calc(var(--pt) + 6px),
+      var(--plank) calc(var(--pt) + 12px),
+      color-mix(in srgb, var(--plank) 72%, black) calc(var(--row-h) - 3px),
+      rgba(0,0,0,.75) var(--row-h)),
+    var(--grain-h),
+    radial-gradient(ellipse 60% 55% at 50% 0, rgba(255,214,150,.42), rgba(255,190,110,.12) 55%, transparent 75%),
+    linear-gradient(180deg, rgba(0,0,0,.5), transparent 30px),
+    repeating-linear-gradient(0deg, rgba(0,0,0,.2) 0 1px, transparent 1px 36px);
+  background-size: 100% var(--row-h), 1600px 160px, 100% var(--row-h), 100% var(--row-h), auto;
+  background-repeat: repeat-y, repeat, repeat-y, repeat-y, repeat;
+}
+/* Books: cloth or paper texture, a rounded spine, contact shadow on the shelf, a hint of the page block at the top */
+.spine {
+  background-image: var(--cloth), linear-gradient(90deg, rgba(0,0,0,.42), rgba(0,0,0,.08) 9%, rgba(255,255,255,.16) 24%, rgba(255,255,255,.06) 42%, rgba(0,0,0,.04) 62%, rgba(0,0,0,.18) 84%, rgba(0,0,0,.5));
+  background-size: 120px 120px, 100% 100%;
+  box-shadow: 0 3px 3px -1px rgba(0,0,0,.55), 1px 0 1px rgba(0,0,0,.45), -1px 0 0 rgba(0,0,0,.25), inset 0 1px 0 rgba(255,255,255,.18), inset 0 -2px 2px rgba(0,0,0,.25);
+}
+.sp-paper { background-image: var(--cloth), linear-gradient(90deg, rgba(0,0,0,.3), rgba(255,255,255,.12) 30%, rgba(255,255,255,.04) 60%, rgba(0,0,0,.3)); background-size: 120px 120px, 100% 100%; border-radius: 1px; }
+.sp-t-art { background-image: var(--cloth), linear-gradient(90deg, rgba(0,0,0,.4), rgba(255,255,255,.14) 22%, rgba(255,255,255,0) 45%, rgba(0,0,0,.12) 72%, rgba(0,0,0,.45)), var(--art); background-size: 120px 120px, 100% 100%, cover; background-position: 0 0, center, left center; }
+.sp-img { background-size: 100% 100% !important; }
+.cover img { box-shadow: inset -2px 0 0 rgba(0,0,0,.25), 4px 6px 12px rgba(0,0,0,.6), -1px 0 2px rgba(0,0,0,.35), 0 3px 2px -1px rgba(0,0,0,.6); }
+.cover::after { content: ''; position: absolute; inset: 0 0 0 0; pointer-events: none; background: linear-gradient(90deg, rgba(0,0,0,.25), rgba(255,255,255,.12) 4%, rgba(255,255,255,0) 9%, rgba(255,255,255,.06) 60%, rgba(0,0,0,0)); border-radius: 1px 3px 3px 1px; }
+.cover { position: relative; }
+.cover img + .copies-badge, .cover .copies-badge { z-index: 3; }
+
+/* Shelf tags clipped to the front edge of the shelf: they never push books along */
+.item.label.lb-plaque, .item.label.lb-tag { width: 0; min-width: 0; padding: 0; overflow: visible; z-index: 5; }
+.item.label.lb-plaque .lb-inner, .item.label.lb-tag .lb-inner {
+  position: absolute; left: 4px; bottom: calc((var(--plank-h) - 18px) / 2 + 1px); margin: 0;
+  writing-mode: horizontal-tb; height: 18px; line-height: 18px; padding: 0 9px; font-size: 11px; letter-spacing: .06em; white-space: nowrap;
+  border-radius: 2px; box-shadow: 0 1px 0 rgba(255,255,255,.5) inset, 0 2px 3px rgba(0,0,0,.6);
+}
+.item.label.lb-plaque .lb-inner::before, .item.label.lb-plaque .lb-inner::after { content: ''; position: absolute; top: 50%; width: 3px; height: 3px; margin-top: -1.5px; border-radius: 50%; background: rgba(60,40,10,.55); box-shadow: 0 1px 0 rgba(255,255,255,.4); }
+.item.label.lb-plaque .lb-inner::before { left: 3px; }
+.item.label.lb-plaque .lb-inner::after { right: 3px; }

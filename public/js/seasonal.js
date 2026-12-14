@@ -252,7 +252,7 @@ export function decorate(rowsEl, { theme = {}, occasion = null, cfg = {}, rowH =
     const r = Math.round(n.offsetTop / rowH);
     if (r >= 0 && r < rowCount) used[r] = Math.max(used[r], n.offsetLeft + n.offsetWidth - padL);
   }
-  const avail = rowH - 34;
+  const avail = rowH - 44;
   const list = occ.decor;
   let k = hash(`${seed}:${occ.key}`);
   const everyRow = c.amount === 'lots';
@@ -275,7 +275,7 @@ export function decorate(rowsEl, { theme = {}, occasion = null, cfg = {}, rowH =
       const node = document.createElement('div');
       node.className = `sx sx-decor${art.glow ? ' sx-glow' : ''}${art.float ? ' sx-float' : ''}`;
       node.style.left = `${Math.round(x + gap)}px`;
-      node.style.top = `${r * rowH + (rowH - 16) - h}px`;
+      node.style.top = `${r * rowH + (rowH - 26) - h}px`;
       node.style.width = `${w}px`; node.style.height = `${h}px`;
       node.innerHTML = `<svg viewBox="0 0 ${art.vb[0]} ${art.vb[1]}" width="${w}" height="${h}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${art.svg}</svg>`;
       rowsEl.append(node);

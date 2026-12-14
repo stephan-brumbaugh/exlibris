@@ -22,6 +22,7 @@ import { findCopyPairs, findDuplicatePairs, mergeBooks, ignorePair } from '../co
 import { importFromServer, importFromBackup } from '../shelfhaven.js';
 import { rebuildCaseShelvesFromDb, houseLayout, saveHouseLayout } from '../importer.js';
 import { CATEGORIES, classify } from '../library.js';
+import { saveArrangement } from '../mainlib.js';
 import { publicDriveConfig, saveDriveConfig, walkFolder, parseDriveId, getFile } from '../drive.js';
 import { listSources, addSource, updateSource, removeSource, syncSource, folderTree, createFolderShelf, importCatalogue, fetchDriveCovers, getSource } from '../sources.js';
 import { PRESETS as THEME_PRESETS } from '../../public/js/themes.js';
@@ -533,6 +534,12 @@ api.post('/series/shelves', (req, res) => res.json({ created: createSeriesShelve
 
 // Physical reorganisation
 // The home layout: rooms, furniture and the order of shelves around the house.
+// The main library's arrangement, edited on the home page.
+api.put('/main/arrangement', (req, res) => {
+  const items = Array.isArray(req.body?.items) ? req.body.items : null;
+  if (!items) return res.status(400).json({ error: 'No items' });
+  res.json({ ok: true, count: saveArrangement(items).items.length });
+});
 api.get('/categories', (req, res) => res.json(CATEGORIES.filter(c => c.key !== 'unsorted')));
 api.get('/home-layout', (req, res) => res.json({ rows: houseLayout() }));
 api.put('/home-layout', (req, res) => {

@@ -59,7 +59,7 @@ const EVEN_H = 0.86;
 export const bookHeight = (book, opts = {}) => (opts.evenHeights ? EVEN_H : (book.spine?.h || 0.85));
 
 /** Height in px of a book standing on a shelf of this row height (matches --avail in the CSS). */
-const availPx = rowH => rowH - 34;
+const availPx = rowH => rowH - 44; // shelf board (26px) + headroom (18px)
 
 function spineEl(book, rowH, opts = {}) {
   const s = book.spine;

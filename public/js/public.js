@@ -318,6 +318,96 @@ function libraryPage() {
   fallingEffect(OCCASION, SEASONAL);
 }
 
+/* ───────────── The main library: one big bookcase ───────────── */
+const SORTS = [['arranged', 'As I arranged them'], ['home', 'As shelved at home'], ['library', 'Library order'], ['author', 'By author'], ['title', 'By title'], ['series', 'By series']];
+const titleKey = t => String(t || '').toLowerCase().replace(/^(the|a|an)\s+/, '');
+const authorKey = b => `${surname(b.authors).toLowerCase() || '~'}|${String(b.authors || '').toLowerCase()}`;
+
+function mainPage() {
+  const books = new Map(data.books.map(b => [b.id, b]));
+  const host = document.getElementById('bookcase');
+  const tools = document.getElementById('tools');
+  const params = new URLSearchParams(location.search);
+  let sort = SORTS.some(([v]) => v === params.get('sort')) ? params.get('sort') : 'arranged';
+  let view = ['spine', 'cover'].includes(params.get('view')) ? params.get('view') : 'placed';
+  let current;
+
+  /** The items (books, tags, shelf ends, gaps, decorations) for a sort, with each book filled in. */
+  function sortedItems(which) {
+    const withBook = it => (it.kind !== 'book' ? it : books.has(it.book_id) ? { ...it, book: books.get(it.book_id) } : null);
+    if (data.views[which]) return data.views[which].map(withBook).filter(Boolean);
+    const all = [...books.values()];
+    const out = [];
+    const letterTags = (list, keyOf) => { let last = null; for (const b of list) { const l = (keyOf(b)[0] || '#').toUpperCase(); if (l !== last) { out.push({ kind: 'label', text: /[A-Z]/.test(l) ? l : '#' }); last = l; } out.push({ kind: 'book', book_id: b.id, book: b }); } };
+    if (which === 'title') letterTags(all.sort((a, b) => titleKey(a.title).localeCompare(titleKey(b.title))), b => titleKey(b.title));
+    else if (which === 'author') letterTags(all.sort((a, b) => authorKey(a).localeCompare(authorKey(b)) || String(a.series || '').localeCompare(String(b.series || '')) || (a.series_index ?? 0) - (b.series_index ?? 0) || titleKey(a.title).localeCompare(titleKey(b.title))), b => authorKey(b));
+    else if (which === 'series') {
+      const inSeries = all.filter(b => b.series).sort((a, b) => titleKey(a.series).localeCompare(titleKey(b.series)) || (a.series_index ?? 1e9) - (b.series_index ?? 1e9));
+      let last = null;
+      for (const b of inSeries) { if (b.series !== last) { out.push({ kind: 'label', text: b.series }); last = b.series; } out.push({ kind: 'book', book_id: b.id, book: b }); }
+      const rest = all.filter(b => !b.series).sort((a, b) => authorKey(a).localeCompare(authorKey(b)));
+      if (rest.length) { out.push({ kind: 'break' }, { kind: 'label', text: 'Not in a series' }); rest.forEach(b => out.push({ kind: 'book', book_id: b.id, book: b })); }
+    }
+    return out;
+  }
+
+  const sortSel = el('select', { 'aria-label': 'Order', onchange: () => { sort = sortSel.value; remember(); draw(); } }, ...SORTS.map(([v, l]) => el('option', { value: v, selected: v === sort }, l)));
+  const viewBtns = [['placed', 'As placed'], ['spine', 'Spines'], ['cover', 'Covers']].map(([v, label]) =>
+    el('button', { type: 'button', 'aria-pressed': String(view === v), dataset: { v }, onclick: () => { view = v; viewBtns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === v))); remember(); draw(); } }, label));
+  const note = el('span', { class: 'count-note' });
+  const find = el('input', { type: 'search', placeholder: 'Find on the shelves…', 'aria-label': 'Find a book on the shelves (Enter opens the first match)', oninput: () => applyFind(),
+    onkeydown: e => { if (e.key !== 'Enter') return; e.preventDefault(); const first = current?.rows.querySelector('.item.book:not(.dim)'); if (first && find.value.trim()) { first.scrollIntoView({ block: 'center', behavior: 'smooth' }); setTimeout(() => openBook(Number(first.dataset.bookId)), 350); } } });
+  const arrange = data.authed ? el('button', { class: 'btn-find', type: 'button', title: 'Drag books and shelves, add gaps, decorations and tags', onclick: async () => {
+    sort = 'arranged'; view = 'placed'; remember();
+    const { startArrange } = await import('./arrange.js');
+    tip?.classList.remove('show');
+    startArrange({ host, tools, items: sortedItems('arranged'), theme: data.theme, shelfName: data.site.title || 'My Library', sortedItems, onExit: () => location.reload() });
+  } }, '✋ Arrange') : null;
+  tools.append(el('div', { class: 'tool-group' }, el('label', { class: 'sort-label' }, 'Order ', sortSel), el('div', { class: 'seg', role: 'group', 'aria-label': 'Show books as' }, ...viewBtns), note),
+    el('div', { class: 'tool-group' }, find, arrange));
+
+  function remember() {
+    const u = new URL(location.href);
+    sort === 'arranged' ? u.searchParams.delete('sort') : u.searchParams.set('sort', sort);
+    view === 'placed' ? u.searchParams.delete('view') : u.searchParams.set('view', view);
+    history.replaceState(null, '', u);
+  }
+  function applyFind() {
+    const q = find.value.trim().toLowerCase();
+    let hits = 0, first = null;
+    current.rows.querySelectorAll('.item.book').forEach(n => {
+      const b = books.get(Number(n.dataset.bookId));
+      const hit = !q || `${b.title} ${b.authors || ''} ${b.series || ''}`.toLowerCase().includes(q);
+      n.classList.toggle('dim', !hit);
+      if (hit) { hits++; first = first || n; }
+    });
+    const titles = current.rows.querySelectorAll('.item.book').length;
+    note.textContent = q ? `${hits} match${hits === 1 ? '' : 'es'}` : `${titles} books`;
+    if (q && first) first.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
+  function draw() {
+    const items = sortedItems(sort).map((it, i) => ({ ...it, id: `${sort}-${i}` }));
+    current = bookcase({ shelf: { name: data.site.title || 'My Library', display: 'mixed', slug: 'main' }, theme: data.theme, items, viewOverride: view === 'placed' ? null : view });
+    host.replaceChildren(current.root);
+    const s1 = current.fit(); fillRows(current.rows, current.rowH, 3, s1); current.fit(); current.decorate();
+    applyFind();
+    setBookOrder([...current.rows.querySelectorAll('.item.book')].map(n => Number(n.dataset.bookId)));
+  }
+  draw();
+  setupTooltip(host, books);
+  interceptBookLinks(host);
+  let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (!host.querySelector('.arranging')) { const sc = current.fit(); fillRows(current.rows, current.rowH, 3, sc); current.fit(); current.decorate(); } }, 150); });
+  fallingEffect(OCCASION, SEASONAL);
+
+  // Other bookcases: the digital library, Google Drive folders, your own shelves.
+  const others = document.getElementById('others');
+  if (data.facets?.topics) others.append(finderStrip());
+  if (data.others?.length) {
+    others.append(el('h2', { class: 'section-title' }, 'More bookcases'),
+      el('div', { class: 'other-links' }, ...data.others.map(o => el('a', { class: 'other-link', href: `/shelf/${o.slug}` }, el('b', {}, o.name), el('span', {}, `${o.count || ''}${o.section ? ` · ${o.section}` : ''}`)))));
+  }
+}
+
 function homePage() {
   const { shelves, counts, recent } = data;
   document.getElementById('hall').before(el('div', { class: 'home-switch' }, viewSwitch('home')));
@@ -458,4 +548,5 @@ if (data.page === 'shelf') shelfPage();
 else if (data.page === 'search') searchPage();
 else if (data.page === 'home') homePage();
 else if (data.page === 'library') libraryPage();
+else if (data.page === 'main') mainPage();
 else if (data.page === 'book') bookPage();
