@@ -55,6 +55,8 @@ function seasonalPanel() {
     el('p', { class: 'small muted' }, 'Preview any time of year by adding ?season=halloween (or ?date=2027-10-31) to a page address; ?season=none hides them.'));
 }
 
+const heights = el('select', {}, ...[['true', 'All the same height'], ['false', 'Varied, like real books']].map(([v, l]) => el('option', { value: v, selected: String(site.theme?.evenHeights !== false && site.theme?.evenHeights !== 'false') === v }, l)));
+const seriesShelf = el('select', {}, ...[[3, 'with 3 or more books'], [4, 'with 4 or more books'], [6, 'with 6 or more books'], [10, 'with 10 or more books'], [0, 'never (series stay with their author)']].map(([v, l]) => el('option', { value: v, selected: Number(site.librarySeriesShelf ?? 4) === v }, l)));
 const font = el('select', {}, ...[['serif', 'Book serif'], ['classic', 'Garamond'], ['sans', 'Modern sans'], ['typewriter', 'Typewriter']].map(([v, l]) => el('option', { value: v, selected: (site.theme?.font || 'serif') === v }, l)));
 
 root.append(
@@ -62,7 +64,7 @@ root.append(
     el('div', { class: 'form-grid' }, el('label', {}, 'Name', title), el('label', {}, 'Tagline', tagline), el('label', { class: 'wide' }, 'Welcome text on the home page (optional)', intro))),
   el('section', { class: 'panel stack' }, el('h2', {}, 'Default look'),
     el('p', { class: 'muted small' }, 'Used by the home page and by every shelf that has not picked its own style.'), sw,
-    el('div', { class: 'form-grid' }, el('label', {}, 'Shelf height (px)', rowH), el('label', {}, 'Lighting', lighting), el('label', {}, 'Page font', font), el('label', {}, 'On different screens', layout))),
+    el('div', { class: 'form-grid' }, el('label', {}, 'Shelf height (px)', rowH), el('label', {}, 'Lighting', lighting), el('label', {}, 'Page font', font), el('label', {}, 'Book heights', heights), el('label', {}, 'Library order: a series gets its own shelf', seriesShelf), el('label', {}, 'On different screens', layout))),
   seasonalPanel(),
   el('section', { class: 'panel stack' }, el('h2', {}, 'Visitors'),
     el('label', { class: 'inline' }, pubLib, 'Anyone can browse the library without signing in'),
@@ -72,10 +74,10 @@ root.append(
     el('label', { class: 'inline' }, auto, 'Automatically look up covers, descriptions and page counts for new books'),
     el('p', { class: 'small muted' }, 'Runs after imports, uploads and scans, and every few hours for anything still missing. Each book is looked up once, slowly, on Open Library and Google Books. Page counts prefer the most common hardcover edition, then paperback, and set how thick each spine is drawn.')),
   el('div', { class: 'row' }, el('button', { class: 'btn primary', onclick: guard(async () => {
-    const theme = { preset, rowHeight: Number(rowH.value) || 250, font: font.value, layout: layout.value };
+    const theme = { preset, rowHeight: Number(rowH.value) || 250, font: font.value, layout: layout.value, evenHeights: heights.value === 'true' };
     if (lighting.value) theme.lighting = lighting.value;
     site = (await api('PUT', '/settings', { title: title.value, tagline: tagline.value, homeIntro: intro.value, theme, autoMetadata: auto.checked,
-      publicLibrary: pubLib.checked, publicDownloads: pubDl.checked, logo: logo.value || null,
+      publicLibrary: pubLib.checked, publicDownloads: pubDl.checked, logo: logo.value || null, librarySeriesShelf: Number(seriesShelf.value),
       seasonal: { enabled: seaOn.checked, holidays: groupBox.holidays.checked, school: groupBox.school.checked, seasons: groupBox.seasons.checked,
         off: OCCASIONS.filter(o => !occBox[o.key].checked).map(o => o.key), schoolStart: schoolStart.value.slice(5) || '08-20', schoolEnd: schoolEnd.value.slice(5) || '06-05',
         amount: amount.value, effects: effects.checked } })).site;

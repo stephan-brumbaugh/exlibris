@@ -4,6 +4,7 @@ const root = app();
 const params = new URLSearchParams(location.search);
 const state = { q: params.get('q') || '', filter: params.get('filter') || '', sort: params.get('sort') || 'author', page: 1, per: 100, selected: new Set(), editing: false, rows: [], total: 0 };
 let shelves = await api('GET', '/shelves');
+const categories = await api('GET', '/categories');
 const dirty = new Map();
 
 const q = el('input', { type: 'search', placeholder: 'Search title, author, series, tag, ISBN…', value: state.q, style: { minWidth: '280px' }, oninput: debounce(() => { state.q = q.value; state.page = 1; load(); }) });
@@ -57,6 +58,12 @@ function renderBulk() {
     await api('POST', '/books/bulk', { ids: [...state.selected], action: 'set', value: { binding: bindingSel.value } });
     toast('Format updated'); load();
   });
+  const catSel = el('select', {}, el('option', { value: '' }, 'Library section…'), el('option', { value: 'auto' }, 'Automatic'), ...categories.map(c => el('option', { value: c.key }, c.label)));
+  catSel.onchange = guard(async () => {
+    if (!catSel.value) return;
+    await api('POST', '/books/bulk', { ids: [...state.selected], action: 'set', value: { category: catSel.value === 'auto' ? null : catSel.value } });
+    toast('Library section updated'); catSel.value = '';
+  });
   const act = (label, fn, cls = 'btn') => el('button', { class: cls, onclick: guard(fn) }, label);
   bulk.replaceChildren(
     el('strong', {}, `${n} selected`),
@@ -68,6 +75,7 @@ function renderBulk() {
     }),
     act('Fetch covers & details', async () => { const { job } = await api('POST', '/books/bulk', { ids: [...state.selected], action: 'enrich' }); watchJob(job, jobs, () => load()); }),
     bindingSel,
+    catSel,
     act('Hide', async () => { await api('POST', '/books/bulk', { ids: [...state.selected], action: 'hide' }); toast('Hidden from the public site'); load(); }),
     act('Unhide', async () => { await api('POST', '/books/bulk', { ids: [...state.selected], action: 'unhide' }); load(); }),
     el('span', { class: 'spacer' }),

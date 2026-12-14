@@ -164,3 +164,6 @@ td input.cell { width: 100%; padding: 4px 6px; }
 .builder-stage .bc-sizer { margin: 0; }
 .crop-canvas { max-width: 100%; height: auto; margin: 0 auto; background: #1d1a17; border-radius: 8px; cursor: crosshair; touch-action: none; display: block; }
 .season-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 4px 16px; padding-left: 24px; }
+.layout-table input { width: 100%; min-width: 90px; }
+.layout-table td.handle { cursor: grab; color: var(--muted); font-size: 18px; width: 24px; text-align: center; user-select: none; }
+.layout-summary { margin: 0; padding-left: 22px; display: grid; gap: 4px; }

@@ -1,7 +1,8 @@
 // Physical reorganisation planner: works out where every book at home should go, then produces a move list.
 import { getDb } from './db.js';
 import { thicknessInches } from './books.js';
-import { codeCompare, rememberPhysicalShelves, rebuildCaseShelvesFromDb, casesFromDb } from './importer.js';
+import { classify, CATEGORIES } from './library.js';
+import { codeCompare, rememberPhysicalShelves, rebuildCaseShelvesFromDb, casesFromDb, houseCompare } from './importer.js';
 
 const isLoose = code => !code || /^loose$/i.test(code);
 
@@ -25,7 +26,7 @@ export function listPhysicalShelves() {
   syncPhysicalShelves();
   casesFromDb();
   const db = getDb();
-  const shelves = db.prepare('SELECT * FROM physical_shelves').all().sort((a, b) => codeCompare(a.code, b.code));
+  const shelves = db.prepare('SELECT * FROM physical_shelves').all().sort(houseCompare);
   const books = db.prepare("SELECT id, title, pages, binding, location FROM books WHERE COALESCE(location,'') <> ''").all();
   const by = new Map();
   for (const b of books) {
@@ -88,7 +89,11 @@ export function orderBlocks(books, order = 'author') {
     blk.title = (blk.series || first.sort_title || '').toLowerCase();
     blk.binding = first.binding || '';
   }
+  if (order === 'library') {
+    for (const blk of blocks) { const c = classify(blk.books[0]); blk.rank = CATEGORIES.findIndex(x => x.key === c); }
+  }
   const cmp = {
+    library: (a, b) => a.rank - b.rank || a.author.localeCompare(b.author) || a.title.localeCompare(b.title),
     author: (a, b) => a.author.localeCompare(b.author) || a.title.localeCompare(b.title),
     'series-first': (a, b) => (a.series ? 0 : 1) - (b.series ? 0 : 1) || (a.series && b.series ? a.title.localeCompare(b.title) : 0) || a.author.localeCompare(b.author) || a.title.localeCompare(b.title),
     title: (a, b) => a.title.localeCompare(b.title),
@@ -108,7 +113,7 @@ export function makePlan(opts = {}) {
   const fill = Math.min(1, Math.max(0.5, Number(opts.fill) || 0.9));
   const bigSeries = Number(opts.bigSeries ?? 10) || 0;
   const keepTogether = opts.keepTogether !== false;
-  let shelves = db.prepare('SELECT * FROM physical_shelves WHERE enabled = 1').all().sort((a, b) => codeCompare(a.code, b.code));
+  let shelves = db.prepare('SELECT * FROM physical_shelves WHERE enabled = 1').all().sort(houseCompare);
   if (Array.isArray(opts.codes) && opts.codes.length) { const want = new Set(opts.codes.map(c => c.toLowerCase())); shelves = shelves.filter(s => want.has(s.code.toLowerCase())); }
   const enabledCodes = new Set(shelves.map(s => s.code.toLowerCase()));
   const books = db.prepare("SELECT * FROM books WHERE COALESCE(location,'') <> ''").all()

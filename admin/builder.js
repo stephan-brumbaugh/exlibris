@@ -60,7 +60,7 @@ function drawStage() {
     rowsEl);
   const shown = t.variety ? addVariety(items, { shelfDisplay: shelf.display }) : items;
   const nodes = shown.map(it => {
-    const n = renderItem({ ...it, id: it.key }, { shelfDisplay: shelf.display, rowH: t.rowHeight, editable: true, spineStyle: t.spineStyle, spineFonts: t.spineFonts });
+    const n = renderItem({ ...it, id: it.key }, { shelfDisplay: shelf.display, rowH: t.rowHeight, editable: true, spineStyle: t.spineStyle, spineFonts: t.spineFonts, evenHeights: t.evenHeights });
     if (selected.has(it.key)) n.classList.add('sel');
     return n;
   });
@@ -433,6 +433,7 @@ function styleTab() {
       el('label', {}, 'Default presentation', el('div', { class: 'row' }, ...[['mixed', 'Spines (per-book choice)'], ['cover', 'Covers']].map(([v, l]) =>
         el('button', { class: `btn small${(shelf.display === 'cover' ? 'cover' : 'mixed') === v ? ' primary' : ''}`, onclick: () => { patchShelf({ display: v }); drawInspector(); } }, l)))),
       el('label', {}, `Shelf height: ${t.rowHeight}px`, rowH),
+      choice('evenHeights', 'Book heights', [['true', 'All the same height'], ['false', 'Varied, like real books']]),
       choice('spineStyle', 'Spines (books without a spine photo)', [['designed', 'Designed: cover art, lettering to suit the genre'], ['simple', 'Simple cloth bindings']]),
       choice('spineFonts', 'Spine lettering', [['book', "Each book's own lettering"], ['theme', 'The font below for every book']]),
       choice('spineFont', 'Font for every book / simple spines', [['serif', 'Book serif'], ['classic', 'Garamond'], ['sans', 'Modern sans'], ['condensed', 'Condensed'], ['typewriter', 'Typewriter']]),

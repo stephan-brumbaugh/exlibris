@@ -24,7 +24,7 @@ export function bookcase({ shelf, theme, items, viewOverride = null, rowH = null
   const root = el('section', { class: themeClasses(t), style: themeStyle(t), 'aria-label': shelf.name },
     crown ? el('header', { class: 'bc-crown' }, el('div', { class: 'bc-nameplate' }, shelf.name), shelf.description ? el('p', { class: 'bc-desc' }, shelf.description) : null) : null,
     rows);
-  renderShelf(rows, items, { shelfDisplay: shelf.display, viewOverride, rowH: t.rowHeight, spineStyle: t.spineStyle, spineFonts: t.spineFonts, variety: t.variety && !viewOverride });
+  renderShelf(rows, items, { shelfDisplay: shelf.display, viewOverride, rowH: t.rowHeight, spineStyle: t.spineStyle, spineFonts: t.spineFonts, evenHeights: t.evenHeights, variety: t.variety && !viewOverride });
   const decorate = () => decorateCase(rows, { theme: t, occasion: OCCASION, cfg: SEASONAL, rowH: t.rowHeight, seed: shelf.slug || shelf.name, small: !!rowH });
   if (!fixed) return { root, rows, rowH: t.rowHeight, fit: () => 1, decorate };
   const sc = scaledBookcase(root);
@@ -117,7 +117,9 @@ function bookCard(b, { modal = false, focus = null } = {}) {
 
   const where = b.location ? el('div', { class: 'bk-where' }, '📍 On the shelf at home: ',
     el('strong', {}, [b.room, `Shelf ${b.location}`].filter(Boolean).join(' · ')),
-    b.location_position ? ` — book ${b.location_position} from the left` : '', b.binding ? ` (${b.binding.toLowerCase()})` : '') : null;
+    b.location_position ? ` — book ${b.location_position} from the left` : '', b.binding ? ` (${b.binding.toLowerCase()})` : '',
+    b.copies?.length > 1 ? el('div', { class: 'bk-copies' }, `You have ${b.copies.length} copies of this edition: `,
+      ...b.copies.flatMap((c, i) => [i ? '; ' : '', c.location ? `shelf ${c.location}${c.position ? ` #${c.position}` : ''}` : 'no shelf yet'])) : null) : null;
 
   const desc = b.description ? el('div', { class: 'bk-desc' }, b.description) : null;
   let more = null;
@@ -284,8 +286,41 @@ function shelfPage() {
   if (data.page === 'shelf') fallingEffect(OCCASION, SEASONAL);
 }
 
+/** Switch between the bookcases as they stand at home and the generated Library order. */
+function viewSwitch(current) {
+  return el('nav', { class: 'seg view-switch', 'aria-label': 'How to show the library' },
+    el('a', { href: '/', 'aria-current': current === 'home' ? 'page' : null }, 'As shelved at home'),
+    el('a', { href: '/library', 'aria-current': current === 'library' ? 'page' : null }, 'Library order'));
+}
+
+function libraryPage() {
+  const host = document.getElementById('library');
+  const tools = document.getElementById('tools');
+  const cases = data.cases || [];
+  const all = new Map();
+  for (const c of cases) for (const i of c.items) if (i.kind === 'book') all.set(i.book.id, i.book);
+  const total = cases.reduce((n, c) => n + c.total, 0), copies = cases.reduce((n, c) => n + c.copies, 0);
+  tools.append(el('div', { class: 'tool-group' }, viewSwitch('library'),
+    el('span', { class: 'count-note' }, `${total} titles${copies > total ? ` (${copies} books — copies of the same edition are shown once)` : ''}`)),
+    el('div', { class: 'tool-group' }, ...cases.map(c => el('a', { class: 'jump', href: `#${c.shelf.slug}` }, c.shelf.name))));
+  const built = [];
+  for (const c of cases) {
+    const bc = bookcase({ shelf: c.shelf, theme: c.theme, items: c.items });
+    built.push(bc);
+    host.append(el('section', { id: c.shelf.slug, class: 'library-case' }, bc.root));
+  }
+  const fit = () => built.forEach(bc => { const s = bc.fit(); fillRows(bc.rows, bc.rowH, 1, s); bc.fit(); bc.decorate(); });
+  fit();
+  let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(fit, 150); });
+  setupTooltip(host, all);
+  interceptBookLinks(host);
+  setBookOrder([...host.querySelectorAll('.item.book')].map(n => Number(n.dataset.bookId)));
+  fallingEffect(OCCASION, SEASONAL);
+}
+
 function homePage() {
   const { shelves, counts, recent } = data;
+  document.getElementById('hall').before(el('div', { class: 'home-switch' }, viewSwitch('home')));
   const stats = document.getElementById('stats');
   const parts = [`${counts.books || 0} books`];
   if (counts.physical) parts.push(`${counts.physical} on shelves at home`);
@@ -422,4 +457,5 @@ function bookPage() {
 if (data.page === 'shelf') shelfPage();
 else if (data.page === 'search') searchPage();
 else if (data.page === 'home') homePage();
+else if (data.page === 'library') libraryPage();
 else if (data.page === 'book') bookPage();

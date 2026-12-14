@@ -356,3 +356,7 @@ a.item.book.is-flat:hover .spine { filter: brightness(1.08); }
 @keyframes sx-fall { from { transform: translate3d(0, -40px, 0) rotate(0); } 50% { transform: translate3d(30px, 50vh, 0) rotate(180deg); } to { transform: translate3d(-10px, 105vh, 0) rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .sx-glow .sx-flame, .sx-float svg { animation: none; } .sx-fall { display: none; } }
 .sp-2l .sp-title { white-space: normal; text-overflow: clip; line-height: 1.02; text-align: center; }
+/* "×2": more than one copy of the same edition, shown once in Library order */
+.item.book .spine, .item.book .cover { position: relative; }
+.copies-badge { position: absolute; right: 2px; bottom: 3px; z-index: 2; font: 700 10px/1 system-ui, sans-serif; padding: 2px 4px; border-radius: 6px; background: #f3dc95; color: #3b2a10; box-shadow: 0 1px 2px rgba(0,0,0,.5); }
+.is-flat .copies-badge { right: auto; left: 3px; bottom: 2px; }

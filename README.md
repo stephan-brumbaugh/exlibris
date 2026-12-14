@@ -65,6 +65,23 @@ Next, point `LIBRARY_DIRS` (the `/library` volume) at that folder and press **Sc
 
 You can re-import whenever the spreadsheet changes. Books are matched to their earlier rows, so positions update instead of duplicating. If a physical book has the same title and author as an e-book, the two become one entry: it shows where the book sits at home **and** offers the download.
 
+## Home layout and Library order
+
+- **Admin → Home layout** lists every shelf code in the order you walk round the house. Each shelf has a *bookcase* (a piece of furniture), a room and a note.
+  - Shelves sharing a bookcase name become one digital bookcase. Give a shelf its own name, such as "Media Center", to split it off. A shelf in a different room from the rest of its case is split off automatically.
+  - Drag rows to reorder them. The home page, *The Whole House* and the reorganise planner all follow this order.
+  - Saving rebuilds the home bookcases and keeps their looks.
+- **Library order** (`/library`, or the switch on the home page) shows every book at home as a library would shelve it:
+  - fiction by author, with long series on shelves of their own;
+  - children's books in their own case;
+  - non-fiction by subject;
+  - cookbooks.
+
+  Copies of the same edition are shown once, with a ×2 badge; different editions stay apart. It is worked out on the fly and never moves anything.
+  - Each book's section is guessed from its tags. Set it by hand on the edit page, or for many books at once on the Books page (*Library section…*).
+  - The reorganise planner can use the same order to plan the real shelves.
+- **Book heights.** Every book is drawn at the same height by default. Choose *Varied* in Settings or a bookcase's Look tab.
+
 ## Home bookcases vs. the digital library
 
 Every bookcase holds one kind of book:

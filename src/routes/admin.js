@@ -20,7 +20,8 @@ import { listSeries, setSeriesColor, renameSeries, createSeriesShelves } from '.
 import * as reorg from '../reorg.js';
 import { findCopyPairs, findDuplicatePairs, mergeBooks, ignorePair } from '../copies.js';
 import { importFromServer, importFromBackup } from '../shelfhaven.js';
-import { rebuildCaseShelvesFromDb } from '../importer.js';
+import { rebuildCaseShelvesFromDb, houseLayout, saveHouseLayout } from '../importer.js';
+import { CATEGORIES, classify } from '../library.js';
 import { publicDriveConfig, saveDriveConfig, walkFolder, parseDriveId, getFile } from '../drive.js';
 import { listSources, addSource, updateSource, removeSource, syncSource, folderTree, createFolderShelf, importCatalogue, fetchDriveCovers, getSource } from '../sources.js';
 import { PRESETS as THEME_PRESETS } from '../../public/js/themes.js';
@@ -84,6 +85,7 @@ adminRouter.get('/copies', page('Match print & digital copies', 'copies', 'copie
 adminRouter.get('/drive', page('Google Drive', 'drive', 'drive.js', undefined, () => ({ presets: Object.fromEntries(Object.entries(THEME_PRESETS).map(([k, v]) => [k, v.label])) })));
 adminRouter.get('/series', page('Series', 'series', 'series.js'));
 adminRouter.get('/reorganise', page('Reorganise your shelves', 'reorg', 'reorganise.js'));
+adminRouter.get('/home-layout', page('Home layout', 'layout', 'home-layout.js'));
 adminRouter.get('/reorganise/print', (req, res) => res.send(printMoves(req.query.by === 'source' ? 'source' : 'dest')));
 adminRouter.get('/settings', page('Settings', 'settings', 'settings.js', undefined, () => ({ presets: PRESETS, fonts: Object.keys(FONTS) })));
 
@@ -155,7 +157,8 @@ api.get('/books/:id', (req, res) => {
   const b = getBook(Number(req.params.id));
   if (!b) return res.status(404).json({ error: 'Not found' });
   const shelves = getDb().prepare("SELECT DISTINCT s.id, s.name, s.slug FROM shelves s JOIN shelf_items i ON i.shelf_id = s.id WHERE i.book_id = ?").all(b.id);
-  res.json({ book: b, files: bookFiles(b.id), preview: publicBook(b, bookFiles(b.id)), shelves });
+  res.json({ book: b, files: bookFiles(b.id), preview: publicBook(b, bookFiles(b.id)), shelves,
+    categories: CATEGORIES.filter(c => c.key !== 'unsorted'), categoryGuess: classify({ ...b, category: null }) });
 });
 
 api.patch('/books/:id', (req, res) => {
@@ -225,7 +228,7 @@ api.post('/books/bulk', (req, res) => {
   } else if (action === 'hide' || action === 'unhide') {
     db.transaction(() => list.forEach(id => { updateBook(id, { hidden: action === 'hide' ? 1 : 0 }); n++; }))();
   } else if (action === 'set' && value && typeof value === 'object') {
-    const allowed = ['binding', 'room', 'location', 'series', 'tags', 'spine_color', 'language', 'authors'];
+    const allowed = ['binding', 'room', 'location', 'series', 'tags', 'spine_color', 'language', 'authors', 'category'];
     const data = Object.fromEntries(Object.entries(value).filter(([k]) => allowed.includes(k)));
     db.transaction(() => list.forEach(id => { updateBook(id, data); n++; }))();
   } else if (action === 'addToShelf') {
@@ -529,6 +532,14 @@ api.post('/series/rename', (req, res) => {
 api.post('/series/shelves', (req, res) => res.json({ created: createSeriesShelves(req.body || {}) }));
 
 // Physical reorganisation
+// The home layout: rooms, furniture and the order of shelves around the house.
+api.get('/categories', (req, res) => res.json(CATEGORIES.filter(c => c.key !== 'unsorted')));
+api.get('/home-layout', (req, res) => res.json({ rows: houseLayout() }));
+api.put('/home-layout', (req, res) => {
+  const rows = Array.isArray(req.body?.rows) ? req.body.rows : null;
+  if (!rows) return res.status(400).json({ error: 'No rows' });
+  res.json({ shelves: saveHouseLayout(rows), rows: houseLayout() });
+});
 api.get('/reorg', (req, res) => res.json({ ...reorg.listPhysicalShelves(), active: reorg.reorgActive(), moves: reorg.reorgActive() ? reorg.moves() : [] }));
 api.put('/reorg/shelves/:code', (req, res) => { reorg.updatePhysicalShelf(req.params.code, req.body || {}); res.json({ ok: true }); });
 api.post('/reorg/shelves/bulk', (req, res) => {
@@ -604,13 +615,14 @@ api.post('/drive/covers', (req, res) => res.json({ job: startJob('drive-covers',
 api.get('/settings', (req, res) => res.json({ site: siteSettings(), defaults: DEFAULT_SITE, autoMetadata: autoMetadataEnabled() }));
 api.put('/settings', (req, res) => {
   const cur = siteSettings();
-  const { title, tagline, homeIntro, theme, autoMetadata, publicLibrary, publicDownloads, logo, seasonal } = req.body || {};
+  const { title, tagline, homeIntro, theme, autoMetadata, publicLibrary, publicDownloads, logo, seasonal, librarySeriesShelf } = req.body || {};
   if (autoMetadata !== undefined) setSetting('autoMetadata', !!autoMetadata);
   setSetting('site', { ...cur, ...(title !== undefined && { title: String(title).slice(0, 80) || DEFAULT_SITE.title }),
     ...(tagline !== undefined && { tagline: String(tagline).slice(0, 160) }), ...(homeIntro !== undefined && { homeIntro: String(homeIntro).slice(0, 2000) }),
     ...(theme && typeof theme === 'object' && { theme }),
     ...(publicLibrary !== undefined && { publicLibrary: !!publicLibrary }), ...(publicDownloads !== undefined && { publicDownloads: !!publicDownloads }),
     ...(logo !== undefined && { logo: Number(logo) || null }),
+    ...(librarySeriesShelf !== undefined && { librarySeriesShelf: Math.max(0, Math.min(50, Number(librarySeriesShelf) || 0)) }),
     ...(seasonal && typeof seasonal === 'object' && { seasonal: {
       enabled: seasonal.enabled !== false, holidays: seasonal.holidays !== false, school: seasonal.school !== false, seasons: seasonal.seasons !== false,
       off: Array.isArray(seasonal.off) ? seasonal.off.map(String).filter(k => /^[a-z0-9]+$/.test(k)).slice(0, 40) : [],

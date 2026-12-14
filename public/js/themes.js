@@ -23,7 +23,7 @@ export const FONTS = {
 
 export const THEME_KEYS = ['preset', 'wood', 'woodDark', 'woodLight', 'back', 'plank', 'page', 'ink', 'accent', 'labelStyle',
   'lighting', 'grain', 'frame', 'rowHeight', 'gap', 'font', 'spineFont', 'backImage', 'backImageMode', 'wallpaper', 'wallpaperMode', 'brick', 'glass', 'dust', 'layout', 'contentWidth',
-  'cozy', 'lights', 'variety', 'spineStyle', 'spineFonts', 'seasonal'];
+  'cozy', 'lights', 'variety', 'spineStyle', 'spineFonts', 'seasonal', 'evenHeights'];
 
 /** Merge: preset defaults <- site overrides <- shelf overrides. */
 export function resolveTheme(site = {}, shelf = {}) {
@@ -42,6 +42,7 @@ export function resolveTheme(site = {}, shelf = {}) {
   if (!['none', 'warm', 'multi'].includes(merged.lights)) merged.lights = 'none';
   if (merged.spineStyle !== 'simple') merged.spineStyle = 'designed';
   if (merged.spineFonts !== 'theme') merged.spineFonts = 'book';
+  merged.evenHeights = merged.evenHeights !== false && merged.evenHeights !== 'false'; // every book the same height unless asked otherwise
   return merged;
 }
 

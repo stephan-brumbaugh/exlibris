@@ -79,7 +79,7 @@ function drawShelves() {
 
 /* ───────── Plan ───────── */
 function drawPlan() {
-  const order = el('select', {}, ...[['author', 'By author (a series stays with its author)'], ['series-first', 'All series first, then other books by author'], ['title', 'By title'], ['binding', 'Hardbacks first, then paperbacks, each by author']].map(([v, l]) => el('option', { value: v }, l)));
+  const order = el('select', {}, ...[['library', 'Library order (fiction, children’s, non-fiction by subject, cookbooks)'], ['author', 'By author (a series stays with its author)'], ['series-first', 'All series first, then other books by author'], ['title', 'By title'], ['binding', 'Hardbacks first, then paperbacks, each by author']].map(([v, l]) => el('option', { value: v }, l)));
   const keep = el('input', { type: 'checkbox', checked: true });
   const big = el('input', { type: 'number', min: 0, value: 10, style: { width: '64px' } });
   const fill = el('input', { type: 'range', min: 60, max: 100, step: 5, value: 90 });

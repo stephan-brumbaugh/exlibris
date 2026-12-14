@@ -7,7 +7,7 @@ export const BOOK_FIELDS = ['title', 'subtitle', 'authors', 'series', 'series_in
   'spine_color', 'spine_text_color', 'spine_image', 'abs_url', 'abs_id', 'plex_url', 'plex_key', 'audible_url',
   'other_links', 'notes', 'hidden', 'source', 'source_key', 'meta_checked_at', 'pages_source',
   'drive_id', 'drive_name', 'drive_folder', 'drive_mime', 'drive_size', 'drive_modified', 'drive_thumb', 'drive_missing', 'source_id', 'kind',
-  'catalogue_status', 'cover_tried_at', 'cover_palette', 'spine_ratio'];
+  'catalogue_status', 'cover_tried_at', 'cover_palette', 'spine_ratio', 'category'];
 
 const NUMERIC = new Set(['spine_ratio', 'series_index', 'pages', 'location_position', 'spine_image', 'hidden', 'drive_size', 'drive_missing', 'source_id']);
 
@@ -170,7 +170,7 @@ export const SORTS = {
   series: "CASE WHEN series IS NULL OR series = '' THEN 1 ELSE 0 END, series, series_index, sort_title",
   added: 'created_at DESC, id DESC',
   published: "CASE WHEN published IS NULL OR published = '' THEN 1 ELSE 0 END, published, sort_title",
-  location: "CASE WHEN location IS NULL OR location = '' THEN 1 ELSE 0 END, location, location_position, sort_title",
+  location: "CASE WHEN location IS NULL OR location = '' THEN 2 WHEN location = 'Loose' COLLATE NOCASE THEN 1 ELSE 0 END, (SELECT p.position FROM physical_shelves p WHERE p.code = books.location COLLATE NOCASE), location, location_position, sort_title",
 };
 
 /**

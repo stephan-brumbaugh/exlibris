@@ -54,6 +54,10 @@ export const SPINE_FONTS = {
 };
 const MARKS = ['◆', '●', '✦', '❦', '▲', '■'];
 
+/** Every book drawn at the same height (the default), or each at its own. */
+const EVEN_H = 0.86;
+export const bookHeight = (book, opts = {}) => (opts.evenHeights ? EVEN_H : (book.spine?.h || 0.85));
+
 /** Height in px of a book standing on a shelf of this row height (matches --avail in the CSS). */
 const availPx = rowH => rowH - 34;
 
@@ -62,7 +66,8 @@ function spineEl(book, rowH, opts = {}) {
   const scale = rowH / REF_ROW;
   let w = Math.max(12, Math.round(s.w * scale));
   // A spine photo keeps its own proportions.
-  if (s.image && s.ratio) w = Math.max(8, Math.round(availPx(rowH) * s.h * s.ratio));
+  const hr = bookHeight(book, opts);
+  if (s.image && s.ratio) w = Math.max(8, Math.round(availPx(rowH) * hr * s.ratio));
   const d = !s.image && opts.spineStyle !== 'simple' ? s.d : null;
   const font = d && opts.spineFonts !== 'theme' ? SPINE_FONTS[d.font] : null;
   const k = font?.k || 1;
@@ -70,7 +75,7 @@ function spineEl(book, rowH, opts = {}) {
   let twoLines = false;
   if (d) {
     // Shrink the lettering until the whole title fits down the spine; wide spines may use two lines.
-    const height = opts.length || availPx(rowH) * s.h;
+    const height = opts.length || availPx(rowH) * hr;
     const room = height * ({ art: 0.58, split: 0.5, band: 0.6 }[d.tpl] || 0.66);
     const cw = (font?.up ? 0.7 : 0.55) * (font?.k ? 1 / font.k : 1) * k;
     const fit = room / (String(book.title).length * cw);
@@ -88,7 +93,7 @@ function spineEl(book, rowH, opts = {}) {
   // The surname across the foot is shrunk to fit the spine's width.
   const lastName = surname(book.authors);
   const fsS = d && lastName ? Math.max(7, Math.min(small, Math.floor((w - 4) / (lastName.length * (font?.up ? 0.72 : 0.6))))) : small;
-  const style = { '--w': `${w}px`, '--hr': s.h, '--c': s.color, '--t': s.text, '--fs': `${fs}px`, '--fs-s': `${fsS}px` };
+  const style = { '--w': `${w}px`, '--hr': hr, '--c': s.color, '--t': s.text, '--fs': `${fs}px`, '--fs-s': `${fsS}px` };
   if (s.image) style.backgroundImage = `url(${s.image})`;
   if (d?.accent) style['--a'] = d.accent;
   if (d?.art && (d.tpl === 'art' || d.tpl === 'split')) style['--art'] = `url(${d.art})`;
@@ -117,7 +122,7 @@ function spineEl(book, rowH, opts = {}) {
 
 /** A book lying on its side: the same spine, turned so the title reads left to right. */
 function flatEl(book, rowH, opts) {
-  const len = Math.round(availPx(rowH) * (book.spine?.h || 0.85) * 0.96);
+  const len = Math.round(availPx(rowH) * bookHeight(book, opts) * 0.96);
   const sp = spineEl(book, rowH, { ...opts, length: len });
   const w = parseInt(sp.style.getPropertyValue('--w'), 10) || 20;
   sp.style.transform = `translateY(${w}px) rotate(-90deg)`;
@@ -137,12 +142,13 @@ export function generatedCover(book, extraClass = '') {
 
 export function fmtIndex(n) { return Number.isInteger(n) ? String(n) : String(n).replace(/\.0+$/, ''); }
 
-function coverEl(book) {
+function coverEl(book, opts = {}) {
+  const hr = Math.min(0.95, bookHeight(book, opts) + 0.04);
   if (book.cover) {
     const img = el('img', { src: book.cover, alt: book.title, loading: 'lazy', decoding: 'async', draggable: 'false' });
-    return el('div', { class: 'cover', style: { '--hr': Math.min(0.95, (book.spine?.h || 0.85) + 0.04) } }, img);
+    return el('div', { class: 'cover', style: { '--hr': hr } }, img);
   }
-  return el('div', { class: 'cover cover-gen', style: { '--hr': Math.min(0.95, (book.spine?.h || 0.85) + 0.04) } }, generatedCover(book));
+  return el('div', { class: 'cover cover-gen', style: { '--hr': hr } }, generatedCover(book));
 }
 
 /**
@@ -155,7 +161,8 @@ export function renderItem(item, opts) {
   if (item.kind === 'book') {
     const b = item.book;
     const disp = effectiveDisplay(item, shelfDisplay, viewOverride);
-    const inner = disp === 'cover' ? coverEl(b) : disp === 'flat' ? flatEl(b, rowH, opts) : spineEl(b, rowH, opts);
+    const inner = disp === 'cover' ? coverEl(b, opts) : disp === 'flat' ? flatEl(b, rowH, opts) : spineEl(b, rowH, opts);
+    if (item.copies?.length > 1) inner.append(el('span', { class: 'copies-badge', title: `${item.copies.length} copies` }, `×${item.copies.length}`));
     const attrs = { ...common, class: `item book is-${disp}`, 'data-book-id': b.id, title: `${b.title}${b.authors ? ' — ' + b.authors : ''}` };
     if (editable) return el('div', attrs, inner);
     return el('a', { ...attrs, href: `/book/${b.id}`, 'aria-label': `${b.title}${b.authors ? ' by ' + b.authors : ''}` }, inner);

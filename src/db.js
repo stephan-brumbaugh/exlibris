@@ -207,6 +207,12 @@ const MIGRATIONS = [
   ALTER TABLE books ADD COLUMN cover_palette TEXT;
   ALTER TABLE books ADD COLUMN spine_ratio REAL;
   `,
+  // 7 — the home layout (which piece of furniture each shelf belongs to, in house order) and library categories
+  `
+  ALTER TABLE physical_shelves ADD COLUMN piece TEXT;
+  ALTER TABLE physical_shelves ADD COLUMN position INTEGER;
+  ALTER TABLE books ADD COLUMN category TEXT;
+  `,
 ];
 
 export function openDb(file = config.dbFile) {

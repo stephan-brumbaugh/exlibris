@@ -10,6 +10,7 @@ import { resolveTheme } from '../../public/js/themes.js';
 import { escapeHtml as h, safeFilename } from '../util.js';
 import { isAuthed } from '../auth.js';
 import { coverStrip } from '../spines.js';
+import { libraryCases, copiesOf } from '../library.js';
 import { searchAll, surprise, bookTopics, searchFacets } from '../search.js';
 
 export const publicRouter = express.Router();
@@ -85,6 +86,19 @@ publicRouter.get('/search', (req, res) => {
   }));
 });
 
+// Library order: every book at home, arranged as a library would shelve it (worked out on the fly).
+publicRouter.get('/library', (req, res) => {
+  const site = siteSettings();
+  const n = Number(site.librarySeriesShelf ?? 4);
+  const cases = libraryCases({ seriesShelf: Number.isFinite(n) ? n : 4 });
+  const theme = resolveTheme(site.theme || {}, {});
+  res.send(publicPage({
+    title: 'Library order', bodyClass: 'shelf-page library-page',
+    body: '<div class="shelf-tools" id="tools"></div><div id="library"></div>',
+    data: { page: 'library', theme, cases: cases.map(c => ({ ...c, theme })) },
+  }));
+});
+
 publicRouter.get('/api/surprise', (req, res) => {
   const r = surprise({ skill: String(req.query.skill || ''), kind: String(req.query.kind || '') });
   if (r.book && !canDownload(req)) r.book.links = r.book.links.filter(l => !String(l.kind).startsWith('drive'));
@@ -94,7 +108,9 @@ publicRouter.get('/api/surprise', (req, res) => {
 function bookPayload(id, req) {
   const b = getBook(Number(id));
   if (!b || (b.hidden && !isAuthed(req))) return null;
-  const book = { ...publicBook(b, bookFiles(b.id)), shelves: shelvesForBook(b.id), topics: bookTopics(b.id) };
+  const copies = b.location || b.binding ? copiesOf(b) : [];
+  const book = { ...publicBook(b, bookFiles(b.id)), shelves: shelvesForBook(b.id), topics: bookTopics(b.id),
+    copies: copies.length > 1 ? copies.map(c => ({ id: c.id, location: c.location, position: c.location_position, room: c.room })) : undefined };
   if (!canDownload(req) && (book.files.length || book.drive)) {
     book.digitalCount = book.files.length || 1; book.files = []; book.downloadsOff = true;
     book.links = book.links.filter(l => !String(l.kind).startsWith('drive'));

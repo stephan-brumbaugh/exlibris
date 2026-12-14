@@ -30,7 +30,7 @@ function updatePreview() {
   const b = currentDraft();
   const t = resolveTheme(site.theme || {}, {});
   const bc = el('div', { class: themeClasses({ ...t, layout: 'fluid', lighting: 'none' }), style: `${themeStyle({ ...t, rowHeight: 260 })};background:none` },
-    el('div', { class: 'bc-rows', style: { minHeight: '0', background: 'none', boxShadow: 'none', padding: 0 } }, renderItem({ id: 'p', kind: 'book', display: 'spine', book: b }, { rowH: 260, editable: true })));
+    el('div', { class: 'bc-rows', style: { minHeight: '0', background: 'none', boxShadow: 'none', padding: 0 } }, renderItem({ id: 'p', kind: 'book', display: 'spine', book: b }, { rowH: 260, editable: true, evenHeights: t.evenHeights })));
   preview.replaceChildren(bc, b.cover ? el('img', { src: b.cover, alt: 'Cover' }) : generatedCover(b));
 }
 
@@ -263,7 +263,14 @@ function render() {
           input('series', 'Series'), input('series_index', 'Number in series', { type: 'number', step: 'any' }),
           input('description', 'Description', { textarea: true }),
           input('publisher', 'Publisher'), input('published', 'Published (year or date)'), input('isbn', 'ISBN'), input('pages', 'Pages', { type: 'number' }),
-          input('language', 'Language'), input('tags', 'Tags — comma separated', { wide: true }))),
+          input('language', 'Language'), input('tags', 'Tags — comma separated', { wide: true }),
+          (() => {
+            const guess = data.categories.find(c => c.key === data.categoryGuess);
+            F.category = el('select', { name: 'category', onchange: () => { dirty = true; } },
+              el('option', { value: '' }, `Automatic${guess ? ` (looks like ${guess.label})` : ' (not sure yet)'}`),
+              ...data.categories.map(c => el('option', { value: c.key, selected: data.book.category === c.key }, c.label)));
+            return el('label', {}, 'Library order section', F.category);
+          })())),
         el('section', { class: 'panel' }, el('h2', {}, 'At home'), el('p', { class: 'muted small' }, 'Where the physical copy lives. Leave blank for digital-only books.'),
           el('div', { class: 'form-grid' },
             (() => { const l = input('binding', 'Format', { list: 'bindings' }); l.append(el('datalist', { id: 'bindings' }, ...['Hardback', 'Paperback', 'Ebook', 'Audiobook', 'Other'].map(v => el('option', { value: v })))); return l; })(),
